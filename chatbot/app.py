@@ -14,7 +14,6 @@ st.title("🤖 Iceberg Data Lakehouse Chatbot")
 AWS_ACCOUNT_ID = os.environ.get("AWS_ACCOUNT_ID", "447871798548")  # Replace with yours
 AWS_REGION = os.environ.get("AWS_REGION", "us-west-2")
 S3_LAKEHOUSE_BUCKET = os.environ.get("S3_LAKEHOUSE_BUCKET", "wellrithms")
-# ◀️ CRITICAL FIX: Ensure 'host.docker.internal' and port '11434' are hardcoded or parsed completely
 OLLAMA_HOST = f'{os.environ.get("OLLAMA_HOST", "http://docker.internal")}:{os.environ.get("OLLAMA_HOST_PORT", "80")}'
 
 # Automatically append the generation API path cleanly
@@ -24,45 +23,38 @@ AI_MODEL_BRAIN = "qwen2.5-coder:7b"
 @st.cache_resource
 def get_lakehouse_connection():
     """
-    Spins up an in-memory local DuckDB connection, downloads the cloud wrappers, 
-    and hooks directly into the remote AWS Glue Iceberg Catalog.
+    Opens the persistent local DuckDB file in read-only mode.
+    Since Airflow fully materializes the data locally, this container
+    requires ZERO AWS credentials, secrets, or cloud extensions.
     """
-    # 1. Start the bare-metal database connection instance
+    DB_FILE_PATH = os.path.join("/app", "data", "lakehouse.duckdb")
+    CHATBOT_EXT_DIR = os.environ.get("DUCKDB_EXTENSIONS_DIR", "/app/data/extensions")
+    
+    # Safe fallback if Airflow hasn't completed its initial run yet
+    if not os.path.exists(DB_FILE_PATH):
+        st.warning(f"Database file not found at {DB_FILE_PATH}. Initializing empty session...")
+        return duckdb.connect(database=":memory:")
+    
+    # ⚡ LIGHTNING FAST LOCAL READ
     con = duckdb.connect(
-        database=":memory:", 
+        database=DB_FILE_PATH, 
+        read_only=True, 
         config={
-            "extension_directory": "/opt/duckdb/extensions",
+            "extension_directory": CHATBOT_EXT_DIR,
             "allow_unsigned_extensions": "true" 
         }
     )
     
-    # 2. FORCE LOAD binary modules directly from disk into active runtime memory
+    # 🧠 ONLY load iceberg if you are querying the native file metadata, 
+    # but even this is optional if you aren't doing direct cloud attachments.
     try:
-        con.execute("LOAD aws;")
-        con.execute("LOAD httpfs;")
-        con.execute("LOAD iceberg;") # This registers the "ICEBERG" storage type handler
-    except Exception as ext_err:
-        st.error(f"Failed to load pre-cached extensions from disk: {ext_err}")
-        return con
-    
-    # 3. Create your AWS credential chain secret
-    try:
-        con.execute("CREATE OR REPLACE SECRET aws_secret (TYPE s3, PROVIDER credential_chain);")
-    except Exception as secret_err:
-        st.error(f"AWS Secret engine declaration failure: {secret_err}")
-    
-    # # 4. NOW ATTACH - Once the engine formally knows what an "ICEBERG" database type means
-    # try:
-    #     con.execute(f"""
-    #         ATTACH '{AWS_ACCOUNT_ID}' AS ice_lake (
-    #             TYPE ICEBERG, 
-    #             ENDPOINT_TYPE 'glue'
-    #         );
-    #     """)
-    # except Exception as attach_err:
-    #     st.error(f"Failed to attach cloud Iceberg Lakehouse: {attach_err}")
+        con.execute("LOAD iceberg;") 
+    except Exception:
+        pass
         
     return con
+
+
 
 con = get_lakehouse_connection() 
 

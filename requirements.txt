@@ -3,3 +3,4 @@ astronomer-cosmos
 awswrangler
 pandas
 apache-airflow-providers-amazon
+duckdb
