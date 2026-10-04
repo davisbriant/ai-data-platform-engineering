@@ -1,0 +1,21 @@
+wellrithms:
+  outputs:
+    dev:
+      database: awsdatacatalog
+      region_name: us-west-2
+      s3_data_dir: s3://447871798548-datalake-dev/lakehouse/
+      s3_data_naming: schema_table_unique
+      s3_staging_dir: s3://447871798548-datalake-dev-spill/athena/results/
+      schema: wellrithms_dev
+      threads: 1
+      type: athena
+    prod:
+      database: awsdatacatalog
+      region_name: us-west-2
+      s3_data_dir: s3://447871798548-datalake-prod/lakehouse/
+      s3_data_naming: schema_table_unique
+      s3_staging_dir: s3://447871798548-datalake-prod-spill/athena/results/
+      schema: wellrithms_prod
+      threads: 1
+      type: athena
+  target: dev
