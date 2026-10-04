@@ -11,11 +11,11 @@ import yaml  # Import standard PyYAML
 # ==========================================
 
 # Load your primary application config file
-with open("/config/config.yaml", "r", encoding="utf-8") as f:
+with open("/app/config/config.yaml", "r", encoding="utf-8") as f:
     config = yaml.safe_load(f)
 
 # Load your separate credentials file cleanly
-with open("/credentials/config.yaml", "r", encoding="utf-8") as f:
+with open("/app/credentials/config.yaml", "r", encoding="utf-8") as f:
     credentials = yaml.safe_load(f)
 
 # Combine them for streamlit-authenticator
