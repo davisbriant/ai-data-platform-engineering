@@ -23,6 +23,7 @@ config['aws']['keyId'] = aws_parser.get(profile, "aws_access_key_id", fallback=N
 config['aws']['secretAccessKey'] = aws_parser.get(profile, "aws_secret_access_key", fallback=None)
 print(config)
 
+
 DBT_PROJECT_PATH = f'{os.environ.get('DBT_BASE_DIR')}/wellrithms'
 S3_SOURCE_PATH = f'wellrithms/test_data'
 S3_JSON_FILENAME = 'test_data'
