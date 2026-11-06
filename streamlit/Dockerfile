@@ -4,7 +4,7 @@ FROM python:3.11-slim
 # Set system-level environment variables
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false 
 
 WORKDIR /app
 

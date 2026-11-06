@@ -11,11 +11,11 @@ import yaml  # Import standard PyYAML
 # ==========================================
 
 # Load your primary application config file
-with open("/app/config/config.yaml", "r", encoding="utf-8") as f:
+with open("/config/config.yaml", "r", encoding="utf-8") as f:
     config = yaml.safe_load(f)
 
 # Load your separate credentials file cleanly
-with open("/app/credentials/config.yaml", "r", encoding="utf-8") as f:
+with open("/credentials/config.yaml", "r", encoding="utf-8") as f:
     credentials = yaml.safe_load(f)
 
 # Combine them for streamlit-authenticator
@@ -63,8 +63,8 @@ def get_lakehouse_connection():
     Since Airflow fully materializes the data locally, this container
     requires ZERO AWS credentials, secrets, or cloud extensions.
     """
-    DB_FILE_PATH = os.path.join("/app", "data", "lakehouse.duckdb")
-    CHATBOT_EXT_DIR = os.environ.get("DUCKDB_EXTENSIONS_DIR", "/app/data/extensions")
+    DB_FILE_PATH = os.path.join("data", "lakehouse.duckdb")
+    CHATBOT_EXT_DIR = os.environ.get("DUCKDB_EXTENSIONS_DIR", "/data/extensions")
     
     # Safe fallback if Airflow hasn't completed its initial run yet
     if not os.path.exists(DB_FILE_PATH):

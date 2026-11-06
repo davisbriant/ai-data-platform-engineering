@@ -1,4 +1,4 @@
 cookie:
-    expiry_days: 30,
+    expiry_days: 30
     key: "some_signature_key_string"
     name: "chatbot_signature_cookie"

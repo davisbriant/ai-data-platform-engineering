@@ -3,12 +3,13 @@ from pathlib import Path
 import os
 from airflow.models import DAG
 from airflow.operators.python import PythonOperator
+from airflow.operators.bash import BashOperator
 
 AWS_ACCOUNT_ID = os.environ.get("AWS_ACCOUNT_ID", "447871798548")
 GLUE_REGION = os.environ.get("AWS_REGION", "us-west-2")
 # Define tracking paths mirroring your Docker volumes
-# DUCKDB_FILE_PATH = "/opt/airflow/data/lakehouse.duckdb"
-# DUCKDB_EXT_DIR = "/opt/airflow/duckdb_extensions" # Match your downloaded extension path
+DUCKDB_FILE_PATH_GREEN = "/opt/airflow/data/duckdb/lakehouse_staging.duckdb"
+DUCKDB_FILE_PATH_BLUE = "/opt/airflow/data/duckdb/lakehouse.duckdb"
 
 ALLOWED_SCHEMAS = ["wellrithms_dev_gold", "wellrithms_prod_gold"]
 
@@ -16,25 +17,17 @@ def seed_iceberg_tables():
     import duckdb
     import os
     
-    DUCKDB_FILE_PATH = "/opt/airflow/data/duckdb/lakehouse.duckdb"
-    SHARED_EXT_DIR = "/opt/airflow/data/duckdb_extensions"
-    
-    print(f"Opening connection to database path: {DUCKDB_FILE_PATH}")
-    os.makedirs(os.path.dirname(DUCKDB_FILE_PATH), exist_ok=True)
-    os.makedirs(SHARED_EXT_DIR, exist_ok=True)
+    print(f"Opening connection to database path: {DUCKDB_FILE_PATH_GREEN}")
+    os.makedirs(os.path.dirname(DUCKDB_FILE_PATH_GREEN), exist_ok=True)
     
     con = duckdb.connect(
-        database=DUCKDB_FILE_PATH,
-        config={
-            "extension_directory": SHARED_EXT_DIR,
-            "allow_unsigned_extensions": "true"
-        }
+        database=DUCKDB_FILE_PATH_GREEN,
     )
     
     print("Loading binary binaries into active runtime memory...")
-    con.execute("LOAD aws;")
-    con.execute("LOAD httpfs;")
-    con.execute("LOAD iceberg;")
+    con.execute("INSTALL aws; LOAD aws;")
+    con.execute("INSTALL httpfs; LOAD httpfs;")
+    con.execute("INSTALL ICEBERG; LOAD iceberg;")
     
     # 1. Authenticate using host/worker instance credentials
     print("Configuring S3 verification profiles...")
@@ -96,7 +89,14 @@ with DAG(
     tags=["lakehouse", "duckdb", "iceberg"],
 ) as dag:
 
-    seed_lakehouse_task = PythonOperator(
+    seed_lakehouse = PythonOperator(
         task_id="sync_gold_schemas",
         python_callable=seed_iceberg_tables,
     )
+
+    deploy_to_prod = BashOperator(
+        task_id="deploy_to_prod",
+        bash_command=f"mv {DUCKDB_FILE_PATH_GREEN} {DUCKDB_FILE_PATH_BLUE}",
+    )
+
+seed_lakehouse >> deploy_to_prod
