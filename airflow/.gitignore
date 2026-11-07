@@ -1,0 +1,49 @@
+# ==============================================================================
+# Python & Byte-Compiled Caching Layers
+# ==============================================================================
+__pycache__/
+*.py[codz]
+*$py.class
+*.so
+
+# ==============================================================================
+# Apache Airflow Core Runtime & Local Artifacts
+# ==============================================================================
+# Task execution history logs (high volume churn)
+logs/
+
+# Airflow local process tracking
+*.pid
+airflow-webserver.pid
+
+# SQLite metadata tracking (only if running a Local/Sequential Executor)
+airflow.db
+*.db
+
+# Standalone configuration exports
+airflow.cfg
+webserver_config.py
+
+# ==============================================================================
+# DuckDB Storage & Extension Tracking
+# ==============================================================================
+# Local DuckDB database file and write-ahead logs
+*.duckdb
+*.duckdb.wal
+
+# DuckDB extension caches (e.g., aws, httpfs, iceberg extensions)
+data/
+**/*.duckdb_extensions
+
+# ==============================================================================
+# Secrets, Environments & IDE Settings
+# ==============================================================================
+.env
+.envrc
+.venv
+env/
+venv/
+.streamlit/secrets.toml
+.idea/
+.vscode/
+.ruff_cache/
