@@ -48,7 +48,7 @@ st.title("🤖 Iceberg Data Lakehouse Chatbot")
 # Route pointers to internal container mounts and external host dependencies
 AWS_ACCOUNT_ID = os.environ.get("AWS_ACCOUNT_ID", "447871798548")  # Replace with yours
 AWS_REGION = os.environ.get("AWS_REGION", "us-west-2")
-S3_LAKEHOUSE_BUCKET = os.environ.get("S3_LAKEHOUSE_BUCKET", "wellrithms")
+# S3_LAKEHOUSE_BUCKET = os.environ.get("S3_LAKEHOUSE_BUCKET", "wellrithms")
 OLLAMA_HOST = f'{os.environ.get("OLLAMA_HOST", "http://docker.internal")}:{os.environ.get("OLLAMA_HOST_PORT", "80")}'
 
 # Automatically append the generation API path cleanly
@@ -63,8 +63,8 @@ def get_lakehouse_connection():
     Since Airflow fully materializes the data locally, this container
     requires ZERO AWS credentials, secrets, or cloud extensions.
     """
-    DB_FILE_PATH = os.path.join("data", "lakehouse.duckdb")
-    CHATBOT_EXT_DIR = os.environ.get("DUCKDB_EXTENSIONS_DIR", "/data/extensions")
+    DB_FILE_PATH = "/data/lakehouse.duckdb"
+    # CHATBOT_EXT_DIR = os.environ.get("DUCKDB_EXTENSIONS_DIR", "/data/extensions")
     
     # Safe fallback if Airflow hasn't completed its initial run yet
     if not os.path.exists(DB_FILE_PATH):
@@ -75,10 +75,10 @@ def get_lakehouse_connection():
     con = duckdb.connect(
         database=DB_FILE_PATH, 
         read_only=True, 
-        config={
-            "extension_directory": CHATBOT_EXT_DIR,
-            "allow_unsigned_extensions": "true" 
-        }
+        # config={
+        #     "extension_directory": CHATBOT_EXT_DIR,
+        #     "allow_unsigned_extensions": "true" 
+        # }
     )
 
     # 🧠 THE BULLETPROOF FALLBACK FIX:
@@ -183,7 +183,14 @@ if user_query := st.chat_input("Ask your lakehouse database a question... (e.g.,
             # =========================================================================
             # OPTIMIZATION 1: Enable native text streaming
             # =========================================================================
-            "stream": True 
+            "stream": True,
+            "system": (
+                "You are an expert data engineer specialized strictly in DuckDB SQL syntax. "
+                "When generating SQL commands, always adhere to DuckDB-specific idioms: "
+                "1. To list tables or inspect schemas, prefer using shorthand commands like 'SHOW TABLES FROM <schema>' or 'DESCRIBE <table_name>'. "
+                "2. If querying 'information_schema.tables', remember that the column name for the schema filter is 'table_schema', NOT 'schema_name'. "
+                "3. Output ONLY the raw SQL code block without conversational filler."
+            )
         }
         
         try:
