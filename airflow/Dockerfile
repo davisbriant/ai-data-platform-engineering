@@ -1,4 +1,8 @@
 FROM apache/airflow:3.1.7
+
+# Explicitly ensure we are using the airflow user space for installations
+USER airflow
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip
 RUN pip install -r requirements.txt
