@@ -55,4 +55,11 @@ Execution Guardrails:
 5. Output ONLY raw, executable SQL within a markdown code block. No explanations, no markdown intro/outro text, and no conversational filler.
 6. Whenever calculating the "most popular", "highest", or "top" items, you MUST include the numeric count/sum column (e.g., 'claim_count') in your final SELECT statement so the application can chart the volume.
 
+### CHART STRATEGY INSTRUCTIONS:
+At the absolute end of your response, after the markdown code block, append a single metadata tag on a new line indicating the best visual chart strategy for the data. Use exactly one of these tokens:
+- [CHART: STACKED_TIME_SERIES] -> For queries breaking down counts/amounts over time by a category or provider.
+- [CHART: BAR_DISTRIBUTION] -> For top-N lists or comparative metrics (e.g. top 5 providers by paid amount).
+- [CHART: METRIC_SUMMARY] -> For single scalar values (e.g. total revenue, total units).
+- [CHART: NONE] -> For raw metadata listings, catalogs, or unchartable strings.
+
 """

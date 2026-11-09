@@ -129,69 +129,87 @@ if user_query := st.chat_input("Ask your lakehouse database a question..."):
                     raw_ai_text += token
                     response_placeholder.markdown(raw_ai_text + "▌")
             
-            # Robust extraction of the raw query text trapped between markdown code fences
-            sql_match = re.search(r"```(?:sql)?\s*(.*?)\s*```", raw_ai_text, re.DOTALL | re.IGNORECASE)
-            sql_query = sql_match.group(1).strip() if sql_match else raw_ai_text.strip()
+            # =========================================================================
+            # DYNAMIC CHART ROUTING & METADATA PARSING
+            # =========================================================================
+            # 1. Parse out the hidden chart strategy metadata token
+            chart_strategy = "NONE"
+            if "[CHART:" in raw_ai_text:
+                meta_match = re.search(r"\[CHART:\s*(\w+)\]", raw_ai_text)
+                if meta_match:
+                    chart_strategy = meta_match.group(1)
+                # Strip the technical token out so it doesn't look messy in the chat UI
+                clean_ui_text = re.sub(r"\[CHART:\s*\w+\]", "", raw_ai_text).strip()
+            else:
+                clean_ui_text = raw_ai_text
+
+            # 2. Extract clean SQL from the markdown code fence block
+            sql_match = re.search(r"```(?:sql)?\s*(.*?)\s*```", clean_ui_text, re.DOTALL | re.IGNORECASE)
+            sql_query = sql_match.group(1).strip() if sql_match else clean_ui_text.strip()
             sql_query = sql_query.rstrip(";")
-            
-            # Finalize the markdown render of the clean code chunk block
+
+            # Display the final clean SQL command window interface
             response_placeholder.markdown(f"**Generated SQL Command:**\n```sql\n{sql_query}\n```")
-            
-            # =========================================================================
-            # EXECUTE LIVE AGAINST LOCAL PARQUET DATA MART
-            # =========================================================================
-            with st.spinner("Executing query against local data mart..."):
+
+            # 3. Singular, optimized query execution sequence against local data mart
+            with st.spinner("Running query against lakehouse.duckdb..."):
                 query_dataframe = con.execute(sql_query).df()
                 
-                # Render results to UI instantly
+                # Render the core data table interface once
                 st.dataframe(query_dataframe, use_container_width=True)
+
+            # 4. Adaptive UI Visualizer Routing
+            if query_dataframe.empty:
+                st.info("Query returned 0 rows. Skipping visualization options.")
+            
+            elif chart_strategy == "STACKED_TIME_SERIES" and {'received_year', 'received_month'}.issubset(query_dataframe.columns):
+                st.markdown("### 📊 Stacked Monthly Breakdown")
+                chart_df = query_dataframe.copy()
+                chart_df['Period'] = chart_df['received_year'].astype(str) + '-' + chart_df['received_month'].astype(str).str.zfill(2)
                 
-                # =========================================================================
-                # OPTIMIZATION: Robust Stacked Chart Handler for Time-Series Breakdowns
-                # =========================================================================
-                required_cols = {'received_year', 'received_month', 'service_provider'}
-                if required_cols.issubset(query_dataframe.columns):
-                    st.markdown("### 📊 Stacked Monthly Breakdown")
-                    
-                    chart_df = query_dataframe.copy()
-                    # Create timeline period index strings ("2026-04")
-                    chart_df['Period'] = chart_df['received_year'].astype(str) + '-' + chart_df['received_month'].astype(str).str.zfill(2)
-                    
-                    # Identify the numeric value columns to stack (look for counts or amounts)
-                    val_cols = chart_df.select_dtypes(include=['number']).columns.tolist()
-                    # Filter out index and ID fields from being treated as metrics
-                    val_cols = [c for c in val_cols if c not in ['received_year', 'received_month', 'claim_item_id', 'claimant_id']]
-                    
-                    if val_cols:
-                        # Standard numeric metric aggregation (e.g. claim count volume)
-                        metric_to_plot = val_cols[0]
-                        
-                        # Check if we are showing the top claim code to improve visual context
-                        if 'claim_code' in chart_df.columns:
-                            # Append the claim code name onto the legend label strings
-                            chart_df['provider_legend'] = chart_df['service_provider'] + " (Code: " + chart_df['claim_code'].astype(str) + ")"
-                            legend_col = 'provider_legend'
-                        else:
-                            legend_col = 'service_provider'
-                            
-                        pivot_df = chart_df.pivot_table(
-                            index='Period', 
-                            columns=legend_col, 
-                            values=metric_to_plot, 
-                            aggfunc='sum'
-                        ).fillna(0)
-                        
-                        st.bar_chart(pivot_df, stack=True, use_container_width=True)
-                    else:
-                        st.info("The query results contain categorical strings only. To render a graph, ask to include the volumetric counts.")
+                # Dynamically choose the first metric column that isn't a timeline key or text block
+                metric_cols = chart_df.select_dtypes(include=['number']).columns.tolist()
+                metric_cols = [c for c in metric_cols if c not in ['received_year', 'received_month', 'claim_item_id', 'claimant_id']]
+                
+                # Determine what our categorical tracking legend should look like
+                legend_col = 'service_provider' if 'service_provider' in chart_df.columns else (
+                             'claim_code' if 'claim_code' in chart_df.columns else chart_df.columns[0])
+                
+                if metric_cols:
+                    pivot_df = chart_df.pivot_table(index='Period', columns=legend_col, values=metric_cols[0], aggfunc='sum').fillna(0)
+                    st.bar_chart(pivot_df, stack=True, use_container_width=True)
 
+            elif chart_strategy == "BAR_DISTRIBUTION" and len(query_dataframe) > 0:
+                st.markdown("### 📊 Comparative Analysis")
+                # Grab the first text column for the labels and the first numeric column for the metric values
+                text_cols = query_dataframe.select_dtypes(include=['object']).columns.tolist()
+                num_cols = query_dataframe.select_dtypes(include=['number']).columns.tolist()
+                num_cols = [c for c in num_cols if c not in ['received_year', 'received_month', 'claim_item_id', 'claimant_id']]
+                
+                if text_cols and num_cols:
+                    chart_df = query_dataframe.set_index(text_cols[0])
+                    st.bar_chart(chart_df[num_cols[0]], use_container_width=True)
 
-                    
-            # Record execution data boundaries into local browser memory states
+            elif chart_strategy == "METRIC_SUMMARY" and len(query_dataframe) == 1:
+                st.markdown("### 📈 Key Performance Metrics")
+                num_cols = query_dataframe.select_dtypes(include=['number']).columns.tolist()
+                if num_cols:
+                    # Render clean, massive KPI dashboard callout indicators
+                    cols = st.columns(len(num_cols))
+                    for idx, col in enumerate(num_cols):
+                        val = query_dataframe[col].iloc[0]
+                        # Clean currency string formatting if dealing with dollar amounts
+                        fmt_val = f"${val:,.2f}" if "amount" in col or "charge" in col else f"{val:,}"
+                        cols[idx].metric(label=col.replace("_", " ").title(), value=fmt_val)
+
+            else:
+                # Fallback path if no visualization strategy is suitable or needed
+                pass
+                
+            # Only store the clean UI conversation text block in state
             st.session_state.messages.append({
                 "role": "assistant", 
-                "content": f"Executed SQL: `{sql_query}`", 
-                "dataframe": query_dataframe
+                "content": clean_ui_text
             })
             
         except requests.exceptions.Timeout:
