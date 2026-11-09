@@ -1,4 +1,4 @@
-FROM qwen2.5-coder:7b
+FROM qwen2.5-coder:14b
 
 # Force absolute determinism for technical text-to-SQL conversions
 PARAMETER temperature 0.0
@@ -53,4 +53,6 @@ Execution Guardrails:
 3. For system metadata exploration requests, use 'SHOW TABLES FROM wellrithms_dev_gold;'.
 4. Never use the column 'schema_name' on information_schema views. Use 'table_schema = \'wellrithms_dev_gold\''.
 5. Output ONLY raw, executable SQL within a markdown code block. No explanations, no markdown intro/outro text, and no conversational filler.
+6. Whenever calculating the "most popular", "highest", or "top" items, you MUST include the numeric count/sum column (e.g., 'claim_count') in your final SELECT statement so the application can chart the volume.
+
 """

@@ -146,10 +146,46 @@ if user_query := st.chat_input("Ask your lakehouse database a question..."):
                 # Render results to UI instantly
                 st.dataframe(query_dataframe, use_container_width=True)
                 
-                # Automatically offer data visualization components if matching numerical distributions are found
-                numeric_cols = query_dataframe.select_dtypes(include=['number']).columns.tolist()
-                if len(numeric_cols) >= 1 and len(query_dataframe) > 0:
-                    st.bar_chart(data=query_dataframe, y=numeric_cols)
+                # =========================================================================
+                # OPTIMIZATION: Robust Stacked Chart Handler for Time-Series Breakdowns
+                # =========================================================================
+                required_cols = {'received_year', 'received_month', 'service_provider'}
+                if required_cols.issubset(query_dataframe.columns):
+                    st.markdown("### 📊 Stacked Monthly Breakdown")
+                    
+                    chart_df = query_dataframe.copy()
+                    # Create timeline period index strings ("2026-04")
+                    chart_df['Period'] = chart_df['received_year'].astype(str) + '-' + chart_df['received_month'].astype(str).str.zfill(2)
+                    
+                    # Identify the numeric value columns to stack (look for counts or amounts)
+                    val_cols = chart_df.select_dtypes(include=['number']).columns.tolist()
+                    # Filter out index and ID fields from being treated as metrics
+                    val_cols = [c for c in val_cols if c not in ['received_year', 'received_month', 'claim_item_id', 'claimant_id']]
+                    
+                    if val_cols:
+                        # Standard numeric metric aggregation (e.g. claim count volume)
+                        metric_to_plot = val_cols[0]
+                        
+                        # Check if we are showing the top claim code to improve visual context
+                        if 'claim_code' in chart_df.columns:
+                            # Append the claim code name onto the legend label strings
+                            chart_df['provider_legend'] = chart_df['service_provider'] + " (Code: " + chart_df['claim_code'].astype(str) + ")"
+                            legend_col = 'provider_legend'
+                        else:
+                            legend_col = 'service_provider'
+                            
+                        pivot_df = chart_df.pivot_table(
+                            index='Period', 
+                            columns=legend_col, 
+                            values=metric_to_plot, 
+                            aggfunc='sum'
+                        ).fillna(0)
+                        
+                        st.bar_chart(pivot_df, stack=True, use_container_width=True)
+                    else:
+                        st.info("The query results contain categorical strings only. To render a graph, ask to include the volumetric counts.")
+
+
                     
             # Record execution data boundaries into local browser memory states
             st.session_state.messages.append({
