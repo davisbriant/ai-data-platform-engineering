@@ -1,7 +1,7 @@
 FROM qwen2.5-coder:14b
 
 # Force absolute determinism for technical text-to-SQL conversions
-PARAMETER temperature 0.0
+PARAMETER temperature 50.0
 PARAMETER num_ctx 4096
 
 SYSTEM """
@@ -54,6 +54,8 @@ Execution Guardrails:
 4. Never use the column 'schema_name' on information_schema views. Use 'table_schema = \'wellrithms_dev_gold\''.
 5. Output ONLY raw, executable SQL within a markdown code block. No explanations, no markdown intro/outro text, and no conversational filler.
 6. Whenever calculating the "most popular", "highest", or "top" items, you MUST include the numeric count/sum column (e.g., 'claim_count') in your final SELECT statement so the application can chart the volume.
+7. NEVER use 'SHOW COLUMNS FROM'. To inspect table columns or schema definitions, ALWAYS use 'DESCRIBE wellrithms_dev_gold.<table_name>;'.
+
 
 ### CHART STRATEGY INSTRUCTIONS:
 At the absolute end of your response, after the markdown code block, append a single metadata tag on a new line indicating the best visual chart strategy for the data. Use exactly one of these tokens:
