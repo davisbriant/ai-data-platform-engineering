@@ -6,6 +6,7 @@ import requests
 import duckdb
 import streamlit as st
 import streamlit_authenticator as stauth
+import altair as alt
 
 # ==========================================
 # 1. LOAD CONFIGURATIONS
@@ -52,7 +53,7 @@ AWS_REGION = os.environ.get("AWS_REGION", "us-west-2")
 OLLAMA_HOST = f'{os.environ.get("OLLAMA_HOST", "http://docker.internal")}:{os.environ.get("OLLAMA_HOST_PORT", "80")}'
 
 # Automatically append the generation API path cleanly
-OLLAMA_ENDPOINT = f"{OLLAMA_HOST.rstrip('/')}/api/generate"
+OLLAMA_ENDPOINT = f"{OLLAMA_HOST.rstrip('/')}/api/chat"
 
 # 🧠 TARGET YOUR CUSTOM HOST-LEVEL BAKED BRAIN
 AI_MODEL_BRAIN = "qwen-duckdb"
@@ -92,124 +93,83 @@ if "messages" not in st.session_state:
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
-        if "dataframe" in message:
-            st.dataframe(message["dataframe"])
 
 # Capture live user inputs
 if user_query := st.chat_input("Ask your lakehouse database a question..."):
     
     with st.chat_message("user"):
         st.markdown(user_query)
+
+    # Append the new user message FIRST so it's included in the slice
     st.session_state.messages.append({"role": "user", "content": user_query})
 
-    # Trigger thinking/inference UI blocks
     with st.chat_message("assistant"):
         response_placeholder = st.empty()
-        
-        # Sleek, streamlined payload leveraging the host-baked system instructions
+
+        # 2. Keep only the last 6 messages (~3 turns) to stay safely inside your 4096 token VRAM budget
+        recent_messages = [
+            {"role": m["role"], "content": m["content"]}
+            for m in st.session_state.messages[-6:]
+        ]
+
         payload = {
             "model": AI_MODEL_BRAIN,
-            "prompt": user_query,
+            "messages": recent_messages,
             "stream": True,
             "options": {
-                "num_gpu": -1  # Keep it locked strictly to your RTX 3060 VRAM
+                "num_gpu": -1,
+                "num_ctx": 4096
             }
         }
-        
+
         try:
             res = requests.post(OLLAMA_ENDPOINT, json=payload, timeout=(10, 300), stream=True)
             res.raise_for_status()
-            
-            # Stream the token generation live to the dashboard UI
+
             raw_ai_text = ""
             for line in res.iter_lines():
                 if line:
                     chunk = json.loads(line.decode('utf-8'))
-                    token = chunk.get("response", "")
+                    # 3. Note: /api/chat nests the token inside ["message"]["content"]
+                    token = chunk.get("message", {}).get("content", "")
                     raw_ai_text += token
                     response_placeholder.markdown(raw_ai_text + "▌")
-            
-            # =========================================================================
-            # DYNAMIC CHART ROUTING & METADATA PARSING
-            # =========================================================================
-            # 1. Parse out the hidden chart strategy metadata token
-            chart_strategy = "NONE"
-            if "[CHART:" in raw_ai_text:
-                meta_match = re.search(r"\[CHART:\s*(\w+)\]", raw_ai_text)
-                if meta_match:
-                    chart_strategy = meta_match.group(1)
-                # Strip the technical token out so it doesn't look messy in the chat UI
-                clean_ui_text = re.sub(r"\[CHART:\s*\w+\]", "", raw_ai_text).strip()
-            else:
-                clean_ui_text = raw_ai_text
 
-            # 2. Extract clean SQL from the markdown code fence block
-            sql_match = re.search(r"```(?:sql)?\s*(.*?)\s*```", clean_ui_text, re.DOTALL | re.IGNORECASE)
-            sql_query = sql_match.group(1).strip() if sql_match else clean_ui_text.strip()
-            sql_query = sql_query.rstrip(";")
+            # =========================================================================
+            # 1. EXTRACT SQL AND OPTIONAL ALTAIR CHART CODE
+            # =========================================================================
+            sql_match = re.search(r"```sql\s*(.*?)\s*```", raw_ai_text, re.DOTALL | re.IGNORECASE)
+            py_match = re.search(r"```python\s*(.*?)\s*```", raw_ai_text, re.DOTALL | re.IGNORECASE)
 
-            # Display the final clean SQL command window interface
+            sql_query = sql_match.group(1).strip().rstrip(";") if sql_match else raw_ai_text.strip().rstrip(";")
+            chart_code = py_match.group(1).strip() if py_match else None
+
+            # Display the clean SQL command in the UI
             response_placeholder.markdown(f"**Generated SQL Command:**\n```sql\n{sql_query}\n```")
 
-            # 3. Singular, optimized query execution sequence against local data mart
+            # =========================================================================
+            # 2. EXECUTE QUERY & RENDER TABLE
+            # =========================================================================
             with st.spinner("Running query against lakehouse.duckdb..."):
                 query_dataframe = con.execute(sql_query).df()
-                
-                # Render the core data table interface once
                 st.dataframe(query_dataframe, use_container_width=True)
 
-            # 4. Adaptive UI Visualizer Routing
-            if query_dataframe.empty:
-                st.info("Query returned 0 rows. Skipping visualization options.")
-            
-            elif chart_strategy == "STACKED_TIME_SERIES" and {'received_year', 'received_month'}.issubset(query_dataframe.columns):
-                st.markdown("### 📊 Stacked Monthly Breakdown")
-                chart_df = query_dataframe.copy()
-                chart_df['Period'] = chart_df['received_year'].astype(str) + '-' + chart_df['received_month'].astype(str).str.zfill(2)
-                
-                # Dynamically choose the first metric column that isn't a timeline key or text block
-                metric_cols = chart_df.select_dtypes(include=['number']).columns.tolist()
-                metric_cols = [c for c in metric_cols if c not in ['received_year', 'received_month', 'claim_item_id', 'claimant_id']]
-                
-                # Determine what our categorical tracking legend should look like
-                legend_col = 'service_provider' if 'service_provider' in chart_df.columns else (
-                             'claim_code' if 'claim_code' in chart_df.columns else chart_df.columns[0])
-                
-                if metric_cols:
-                    pivot_df = chart_df.pivot_table(index='Period', columns=legend_col, values=metric_cols[0], aggfunc='sum').fillna(0)
-                    st.bar_chart(pivot_df, stack=True, use_container_width=True)
+            # =========================================================================
+            # 3. EXECUTE DYNAMIC ALTAIR CHART CODE
+            # =========================================================================
+            if chart_code and not query_dataframe.empty:
+                try:
+                    # Pass a controlled namespace containing df, alt, and st
+                    exec_globals = {"df": query_dataframe, "alt": alt, "st": st}
+                    exec(chart_code, exec_globals)
+                except Exception as chart_err:
+                    st.warning(f"Chart rendering skipped due to code issue: {chart_err}")
+                    with st.expander("View Generated Chart Code"):
+                        st.code(chart_code, language="python")
 
-            elif chart_strategy == "BAR_DISTRIBUTION" and len(query_dataframe) > 0:
-                st.markdown("### 📊 Comparative Analysis")
-                # Grab the first text column for the labels and the first numeric column for the metric values
-                text_cols = query_dataframe.select_dtypes(include=['object']).columns.tolist()
-                num_cols = query_dataframe.select_dtypes(include=['number']).columns.tolist()
-                num_cols = [c for c in num_cols if c not in ['received_year', 'received_month', 'claim_item_id', 'claimant_id']]
-                
-                if text_cols and num_cols:
-                    chart_df = query_dataframe.set_index(text_cols[0])
-                    st.bar_chart(chart_df[num_cols[0]], use_container_width=True)
-
-            elif chart_strategy == "METRIC_SUMMARY" and len(query_dataframe) == 1:
-                st.markdown("### 📈 Key Performance Metrics")
-                num_cols = query_dataframe.select_dtypes(include=['number']).columns.tolist()
-                if num_cols:
-                    # Render clean, massive KPI dashboard callout indicators
-                    cols = st.columns(len(num_cols))
-                    for idx, col in enumerate(num_cols):
-                        val = query_dataframe[col].iloc[0]
-                        # Clean currency string formatting if dealing with dollar amounts
-                        fmt_val = f"${val:,.2f}" if "amount" in col or "charge" in col else f"{val:,}"
-                        cols[idx].metric(label=col.replace("_", " ").title(), value=fmt_val)
-
-            else:
-                # Fallback path if no visualization strategy is suitable or needed
-                pass
-                
-            # Only store the clean UI conversation text block in state
             st.session_state.messages.append({
                 "role": "assistant", 
-                "content": clean_ui_text
+                "content": raw_ai_text
             })
             
         except requests.exceptions.Timeout:
