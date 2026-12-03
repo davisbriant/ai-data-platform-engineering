@@ -1,0 +1,13 @@
+# ==============================================================================
+# dbt Project Git Ignore
+# ==============================================================================
+
+# Compiled dbt artifacts (Heavy JSON files)
+target/
+
+# Third-party packages fetched via dbt deps
+dbt_packages/
+dbt_modules/
+
+# Local logs generated during compilation
+logs/

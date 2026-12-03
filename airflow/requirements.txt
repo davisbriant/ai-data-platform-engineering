@@ -1,0 +1,6 @@
+simplejson==3.20.2
+astronomer-cosmos==1.16.0
+awswrangler==3.18.0
+pandas==2.3.3
+apache-airflow-providers-amazon==9.21.0
+duckdb==2.0.0
