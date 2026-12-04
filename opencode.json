@@ -1,0 +1,39 @@
+{
+  "$schema": "https://opencode.ai",
+  "model": "ollama/devstral-agent:24b",
+  "compaction": {
+    "auto": false
+  },
+  "provider": {
+    "ollama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama (Local)",
+      "options": {
+        "baseURL": "http://localhost:11434/v1"
+      },
+      "models": {
+        "devstral-agent:24b": {
+          "name": "Devstral Small 2 24B (48K Context)",
+          "limit": {
+            "context": 49152,
+            "output": 4096
+          }
+        },
+        "qwen38-agent:27b": {
+          "name": "Qwen 3.8 27B (48K Data Eng)",
+          "limit": {
+            "context": 49152,
+            "output": 4096
+          }
+        },
+        "qwen-agent:14b": {
+          "name": "Qwen 2.5 Coder 14B (Fast 48K)",
+          "limit": {
+            "context": 49152,
+            "output": 4096
+          }
+        }
+      }
+    }
+  }
+}
