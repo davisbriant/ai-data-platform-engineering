@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: bronze_products
+    description: >
+      Bronze view mirroring the OpenFoodFacts raw product source
+      (raw grain: product x revision -- a small number of barcodes keep
+      an old snapshot alongside the current one, so `code` is not
+      unique here). All columns pass through unchanged from
+      openfoodfacts_dev_sources.openfoodfacts_raw. The multilingual
+      "variant" columns (product_name, generic_name, ingredients_text,
+      packaging_text) stay as array<struct<lang:string,text:string>>
+      here; silver_products parses them to best-match text scalars and
+      establishes product grain (latest revision per barcode).
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key). Not unique in bronze (raw grain is product x revision); unique is tested in silver_products.
+        tests:
+          - not_null
+      - name: product_name
+        description: Raw multilingual product name array (struct<lang, text> per locale); parsed to text in silver_products.
+      - name: generic_name
+        description: Raw multilingual generic name array (struct<lang, text> per locale); parsed to text in silver_products.
+      - name: ingredients_text
+        description: Raw multilingual ingredient list array (struct<lang, text> per locale); parsed to text in silver_products.
+      - name: packaging_text
+        description: Raw multilingual packaging array (struct<lang, text> per locale, may be null); parsed to text in silver_products.

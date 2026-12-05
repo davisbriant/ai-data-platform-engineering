@@ -1,6 +1,6 @@
 {
-  "$schema": "https://opencode.ai",
-  "model": "ollama/devstral-agent:24b",
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama/qwen38-agent:27b",
   "compaction": {
     "auto": false
   },
@@ -20,9 +20,9 @@
           }
         },
         "qwen38-agent:27b": {
-          "name": "Qwen 3.8 27B (48K Data Eng)",
+          "name": "Qwen 3.8 27B (32K Data Eng)",
           "limit": {
-            "context": 49152,
+            "context": 26624,
             "output": 4096
           }
         },
@@ -32,6 +32,35 @@
             "context": 49152,
             "output": 4096
           }
+        }
+      }
+    }
+  },
+  "tools": {
+    "aws-dataprocessing_*": false
+  },
+  "agent": {
+    "data-platform": {
+      "description": "Queries AWS Glue Data Catalog schemas and runs Amazon Athena SQL queries via MCP. Invoke this subagent whenever you need live Glue table metadata, column types, or Athena query validation.",
+      "mode": "subagent",
+      "model": "ollama/qwen38-agent:27b",
+      "tools": {
+        "aws-dataprocessing_*": true
+      }
+    }
+  },
+  "mcp": {
+    "servers": {
+      "aws-dataprocessing": {
+        "type": "local",
+        "command": [
+          "uvx",
+          "awslabs.aws-dataprocessing-mcp-server@latest",
+          "--allow-write"
+        ],
+        "environment": {
+          "FASTMCP_LOG_LEVEL": "ERROR",
+          "AWS_REGION": "us-west-2"
         }
       }
     }

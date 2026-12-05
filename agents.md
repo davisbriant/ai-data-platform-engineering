@@ -15,3 +15,6 @@
 ## AWS & Tool Verification Rules
 - Never claim an AWS Glue, Athena, or S3 resource was created or updated unless you actually executed the command via the bash tool AND verified the live state afterward (e.g., `aws glue get-table`).
 - In AWS Glue Catalog JSON / CLI definitions, nested struct arrays must use exact lowercase Glue type strings: `array<struct<lang:string,text:string>>` (never `array<string>`).
+## Subagent Delegation
+- Whenever you need to inspect AWS Glue table schemas, verify nested struct/array column types, or test queries in Amazon Athena while creating or debugging dbt models, delegate the lookup to the `data-platform` subagent instead of guessing schemas or running raw `aws` CLI commands.
+

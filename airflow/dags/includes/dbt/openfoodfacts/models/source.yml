@@ -1,0 +1,6 @@
+sources:
+  - name: openfoodfacts_raw
+    database: awsdatacatalog
+    schema: openfoodfacts_dev_sources
+    tables:
+      - name: openfoodfacts_raw
