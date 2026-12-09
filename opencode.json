@@ -37,12 +37,13 @@
     }
   },
   "tools": {
-    "aws-dataprocessing_*": false
+    "aws-dataprocessing_*": false,
+    "task": true
   },
   "agent": {
     "data-platform": {
       "description": "Queries AWS Glue Data Catalog schemas and runs Amazon Athena SQL queries via MCP. Invoke this subagent whenever you need live Glue table metadata, column types, or Athena query validation.",
-      "mode": "subagent",
+      "mode": "primary",
       "model": "ollama/qwen38-agent:27b",
       "tools": {
         "aws-dataprocessing_*": true
@@ -56,7 +57,8 @@
         "command": [
           "uvx",
           "awslabs.aws-dataprocessing-mcp-server@latest",
-          "--allow-write"
+          "--allow-write",
+          "--allow-sensitive-data-access"
         ],
         "environment": {
           "FASTMCP_LOG_LEVEL": "ERROR",

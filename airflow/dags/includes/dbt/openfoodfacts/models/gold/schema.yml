@@ -33,6 +33,40 @@ models:
         description: Prepared value per serving.
       - name: prepared_unit
         description: Measurement unit for the prepared values.
+  - name: gold_dim_allergens_tags
+    description: >
+      Gold dimension unpivoting silver_products.allergens_tags
+      (array<string>) into one row per product x allergen position.
+      Key columns (code, allergens_tag_index) form the composite grain;
+      see tests/ for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: allergens_tag_index
+        description: 1-based position within the allergens_tags array for the product.
+        tests:
+          - not_null
+      - name: allergen_tag
+        description: Allergen tag as declared on the product (OpenFoodFacts controlled vocabulary, e.g. `en:peanuts`, `en:lactose`); `en:` prefix, or `en:none` when no allergens.
+  - name: gold_dim_categories_tags
+    description: >
+      Gold dimension unpivoting silver_products.categories_tags
+      (array<string>) into one row per product x category position.
+      Key columns (code, categories_tag_index) form the composite grain;
+      see tests/ for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: categories_tag_index
+        description: 1-based position within the categories_tags array for the product.
+        tests:
+          - not_null
+      - name: category_tag
+        description: Category tag as declared on the product (OpenFoodFacts controlled vocabulary, e.g. `en:breakfasts`, `en:drinks`); `en:` prefix, or `en:none` when no categories.
   - name: gold_dim_packagings
     description: >
       Gold dimension unpivoting silver_products.packagings
@@ -107,3 +141,54 @@ models:
         description: Upload timestamp in epoch seconds, as reported in silver.
       - name: uploader
         description: User who uploaded the image.
+  - name: gold_dim_traces_tags
+    description: >
+      Gold dimension unpivoting silver_products.traces_tags
+      (array<string>) into one row per product x trace position.
+      Key columns (code, traces_tag_index) form the composite grain;
+      see tests/ for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: traces_tag_index
+        description: 1-based position within the traces_tags array for the product.
+        tests:
+          - not_null
+      - name: trace_tag
+        description: Trace (allergen trace / contains) tag as declared on the product (OpenFoodFacts controlled vocabulary, e.g. `en:gluten`, `en:soybeans`); `en:` prefix.
+  - name: gold_dim_additives_tags
+    description: >
+      Gold dimension unpivoting silver_products.additives_tags
+      (array<string>) into one row per product x additive position.
+      Key columns (code, additives_tag_index) form the composite grain;
+      see tests/ for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: additives_tag_index
+        description: 1-based position within the additives_tags array for the product.
+        tests:
+          - not_null
+      - name: additive_tag
+        description: Additive tag as declared on the product (OpenFoodFacts controlled vocabulary, e.g. `en:e160a`, `en:e330`); `en:` prefix, or `en:none` when no additives.
+  - name: gold_dim_packaging_tags
+    description: >
+      Gold dimension unpivoting silver_products.packaging_tags
+      (array<string>) into one row per product x packaging tag position.
+      Key columns (code, packaging_tag_index) form the composite grain;
+      see tests/ for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: packaging_tag_index
+        description: 1-based position within the packaging_tags array for the product.
+        tests:
+          - not_null
+      - name: packaging_tag
+        description: Packaging tag as declared on the product (OpenFoodFacts controlled vocabulary, e.g. `en:box`, `en:glass-bottle`); `en:` prefix, or `en:none` when no packaging tags.

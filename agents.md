@@ -17,4 +17,12 @@
 - In AWS Glue Catalog JSON / CLI definitions, nested struct arrays must use exact lowercase Glue type strings: `array<struct<lang:string,text:string>>` (never `array<string>`).
 ## Subagent Delegation
 - Whenever you need to inspect AWS Glue table schemas, verify nested struct/array column types, or test queries in Amazon Athena while creating or debugging dbt models, delegate the lookup to the `data-platform` subagent instead of guessing schemas or running raw `aws` CLI commands.
+## Agent Delegation (`data-platform`)
+- When invoking the `data-platform` subagent via the `task` tool, ALWAYS include a detailed, non-empty `prompt` parameter describing the exact AWS Glue table or Athena query to inspect, plus a short `description` parameter. Never call `task` with an empty prompt.
+- NEVER create or execute local Python (`boto3`) or bash (`aws athena` / `aws glue`) helper scripts to query or mutate AWS resources. Always use the `aws-dataprocessing` MCP server tools directly.
 
+## AWS MCP & Security Rules
+- NEVER create new S3 buckets, Athena workgroups, IAM roles, or Glue databases—always reuse the existing resources listed above.
+- NEVER shell out to `aws` CLI commands or create local `boto3` helper scripts; ALWAYS use the `aws-dataprocessing` MCP server tools directly.
+- When running Athena queries via `aws-dataprocessing`, ALWAYS pass the existing `s3_staging_dir` output location and workgroup above.
+- Whenever interacting with AWS Glue, Amazon Athena, or validating compiled dbt SQL, load and follow the `aws-dataprocessing-mcp` skill.

@@ -1,0 +1,123 @@
+-- Gold fact table: product grain, one row per openfoodfacts product (`code`).
+--
+-- Carries every scalar and tag-list column from silver_products. The
+-- array/struct columns that have a dedicated gold dimension model are
+-- excluded here to avoid duplication between grains:
+--   additives_tags            -> gold_dim_additives_tags
+--   allergens_tags            -> gold_dim_allergens_tags
+--   categories_properties     -> gold_dim_categories_properties
+--   categories_tags           -> gold_dim_categories_tags
+--   images                    -> gold_dim_images
+--   nutriments                -> gold_dim_nutriments
+--   owner_fields              -> gold_dim_owner_fields
+--   packaging_tags            -> gold_dim_packaging_tags
+--   packagings                -> gold_dim_packagings
+--   traces_tags               -> gold_dim_traces_tags
+--
+-- Join those dimensions to this fact table on `code`.
+
+{{ config(unique_key='code') }}  -- required: merge incremental strategy
+
+select
+    s.additives_n,
+    s.brands_tags,
+    s.brands,
+    s.categories,
+    s.checkers_tags,
+    s.ciqual_food_name_tags,
+    s.cities_tags,
+    s.code,
+    s.compared_to_category,
+    s.complete,
+    s.completeness,
+    s.correctors_tags,
+    s.countries_tags,
+    s.created_t,
+    s.creator,
+    s.data_quality_errors_tags,
+    s.data_quality_info_tags,
+    s.data_quality_warnings_tags,
+    s.data_sources_tags,
+    s.environmental_score_data,
+    s.environmental_score_grade,
+    s.environmental_score_score,
+    s.environmental_score_tags,
+    s.editors,
+    s.emb_codes_tags,
+    s.emb_codes,
+    s.entry_dates_tags,
+    s.food_groups_tags,
+    s.generic_name,
+    s.informers_tags,
+    s.ingredients_analysis_tags,
+    s.ingredients_from_palm_oil_n,
+    s.ingredients_n,
+    s.ingredients_original_tags,
+    s.ingredients_percent_analysis,
+    s.ingredients_tags,
+    s.ingredients_text,
+    s.ingredients_with_specified_percent_n,
+    s.ingredients_with_unspecified_percent_n,
+    s.ingredients_without_ciqual_codes_n,
+    s.ingredients_without_ciqual_codes,
+    s.ingredients,
+    s.known_ingredients_n,
+    s.labels_tags,
+    s.labels,
+    s.lang,
+    s.languages_tags,
+    s.last_edit_dates_tags,
+    s.last_editor,
+    s.last_image_t,
+    s.last_modified_by,
+    s.last_modified_t,
+    s.last_updated_t,
+    s.link,
+    s.main_countries_tags,
+    s.manufacturing_places_tags,
+    s.manufacturing_places,
+    s.max_imgid,
+    s.minerals_tags,
+    s.misc_tags,
+    s.new_additives_n,
+    s.no_nutrition_data,
+    s.nova_group,
+    s.nova_groups_tags,
+    s.nova_groups,
+    s.nucleotides_tags,
+    s.nutrient_levels_tags,
+    s.nutriscore_grade,
+    s.nutriscore_score,
+    s.nutrition_data_per,
+    s.obsolete,
+    s.origins_tags,
+    s.origins,
+    s.owner,
+    s.packagings_complete,
+    s.packaging_recycling_tags,
+    s.packaging_shapes_tags,
+    s.packaging_text,
+    s.packaging,
+    s.photographers,
+    s.popularity_key,
+    s.popularity_tags,
+    s.product_name,
+    s.product_quantity_unit,
+    s.product_quantity,
+    s.purchase_places_tags,
+    s.quantity,
+    s.rev,
+    s.scans_n,
+    s.serving_quantity,
+    s.serving_size,
+    s.states_tags,
+    s.stores_tags,
+    s.stores,
+    s.unique_scans_n,
+    s.unknown_ingredients_n,
+    s.unknown_nutrients_tags,
+    s.vitamins_tags,
+    s.with_non_nutritive_sweeteners,
+    s.with_sweeteners,
+    s.schema_version
+from {{ ref('silver_products') }} as s
