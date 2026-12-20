@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: silver_products
+    description: >
+      Silver Iceberg table over the OpenFoodFacts bronze view, deduplicated
+      to product grain: keeps the latest revision per product (highest
+      `rev`, tie-broken by `last_modified_t desc`), so one row per
+      `code` (EAN / barcode). Multilingual "variant" columns
+      (product_name, generic_name, ingredients_text, packaging_text) are
+      parsed here into a single best-match text scalar
+      (en > main > first entry).
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key, grain).
+        tests:
+          - unique
+          - not_null
+      - name: product_name
+        description: Parsed product name (EN > MAIN > first entry of the variant array).
+      - name: generic_name
+        description: Parsed generic name (EN > MAIN > first entry of the variant array).
+      - name: ingredients_text
+        description: Parsed ingredient list text (EN > MAIN > first entry of the variant array).
+      - name: packaging_text
+        description: Parsed packaging text (EN > MAIN > first entry of the variant array); may be null.
+      - name: rev
+        description: Revision number of the kept snapshot.

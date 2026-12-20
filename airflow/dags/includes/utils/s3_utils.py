@@ -9,21 +9,17 @@ from datetime import date, datetime, time, timedelta
 class s3Utils:
     def __init__(self, config):
         self.config = config 
-        self.accessSecret = config['aws']['secretAccessKey']
-        self.keyId = config['aws']['keyId']
         self.region = config['aws']['region']
         self.bucket = config['s3']['bucket']
         self.prefix = config['s3']['prefix']
-        self.source_prefix = config['s3']['source_prefix']
+        self.source_prefix = config['s3'].get('source_prefix', None)
 
     def getS3(self):
-        resource = boto3.resource('s3',
-            aws_access_key_id=self.keyId, 
-            aws_secret_access_key=self.accessSecret)
+        resource = boto3.resource('s3')
         return resource
 
     def deleteFromS3(self, key):
-        obj = self.getS3(self.keyId, self.accessSecret).Object(self.bucket,f"{self.prefix}{key}")
+        obj = self.getS3().Object(self.bucket,f"{self.prefix}{key}")
         obj.delete()
         msg = "{}/{} deleted".format(self.bucket, f"{self.prefix}{key}")
         return msg
@@ -33,21 +29,21 @@ class s3Utils:
         dump_s3 = lambda obj, f: s3.Object(key=f).put(Body=obj)
         print("writing data to s3 location {}/{}".format(self.bucket,f"{self.prefix}{key}"))
         dump_s3(data, f"{self.prefix}{key}")
- 
+  
     def getFromS3(self, key):
-        obj = self.getS3(self.keyId, self.accessSecret).ObjectSummary(self.bucket,f"{self.prefix}{key}")
+        obj = self.getS3().ObjectSummary(self.bucket,f"{self.prefix}{key}")
         return obj
 
     def readFromS3(self, key):
-        obj = self.getS3(self.keyId, self.accessSecret).Object(self.bucket,f"{self.prefix}{key}")
+        obj = self.getS3().Object(self.bucket,f"{self.prefix}{key}")
         json.load_s3 = lambda f: json.loads(f.get()['Body'].read().decode('utf-8'))
         data = json.load_s3(obj)
         return data
 
     def listObjectsFromS3(self, prefix):
-        client = self.getS3(self.keyId, self.accessSecret).meta.client
+        client = self.getS3().meta.client
         response = client.list_objects_v2(
-            Bucket=bucket,
+            Bucket=self.bucket,
             Prefix=prefix
         )
         return response
@@ -55,8 +51,6 @@ class s3Utils:
     def getSession(self):
         session = boto3.Session(
             region_name=self.region,
-            aws_access_key_id=self.keyId,
-            aws_secret_access_key=self.accessSecret
         )
         return session
 
@@ -75,3 +69,16 @@ class s3Utils:
         )
         msg =  f'{csv_path} converted to {json_path} successfully!'
         return msg
+        
+    def uploadFileToS3(self, localFilePath, s3Key):
+        """
+        Upload a file from local path to S3 using boto3
+        """
+        try:
+            s3 = self.getS3()
+            s3.Bucket(self.bucket).upload_file(localFilePath, f"{self.prefix}{s3Key}")
+            print(f"File uploaded successfully to s3://{self.bucket}/{self.prefix}{s3Key}")
+            return True
+        except Exception as e:
+            print(f"Error uploading file to S3: {str(e)}")
+            raise

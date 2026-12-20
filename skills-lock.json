@@ -1,0 +1,89 @@
+{
+  "skills": {
+    "aws-database": {
+      "commit": "385ac8bf4b7a3d2e1c75d0fad1e9c8f86c7266a1",
+      "computedHash": "b9e6336fdec1f431d50d76406c7b80a9a0a3aec31d191173a0d4346537d3edc8",
+      "skillPath": "skills/core-skills/aws-database/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "creating-data-lake-table": {
+      "commit": "385ac8bf4b7a3d2e1c75d0fad1e9c8f86c7266a1",
+      "computedHash": "a985e79fcd3814c29b6155a45d5e29cb82b6d8b056519a5161f8f4cbba4fab31",
+      "skillPath": "skills/specialized-skills/storage-skills/creating-data-lake-table/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "creating-secrets-using-best-practices": {
+      "commit": "385ac8bf4b7a3d2e1c75d0fad1e9c8f86c7266a1",
+      "computedHash": "66129e2d462ab99f364a0e2ab232e1df8bb8402cecc640b5c15b11e72ad06965",
+      "skillPath": "skills/specialized-skills/security-and-identity-skills/creating-secrets-using-best-practices/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "managing-data-catalog": {
+      "commit": "385ac8bf4b7a3d2e1c75d0fad1e9c8f86c7266a1",
+      "computedHash": "87147db514cff34b8e5bfb42c09e297ba358cf68a7b9a1c0b4e3dfb45366ab63",
+      "skillPath": "skills/specialized-skills/analytics-skills/managing-data-catalog/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "managing-glue-jobs": {
+      "commit": "385ac8bf4b7a3d2e1c75d0fad1e9c8f86c7266a1",
+      "computedHash": "44b5a59b140a885c3b78b0d8320d24414ed12a73a44f846f2404383b1a25528f",
+      "skillPath": "skills/specialized-skills/analytics-skills/managing-glue-jobs/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "querying-aws-athena": {
+      "commit": "385ac8bf4b7a3d2e1c75d0fad1e9c8f86c7266a1",
+      "computedHash": "3edc29e64f2d64077c2234a37a2b77db0f84063094312367c27fed2e297f11a3",
+      "skillPath": "skills/specialized-skills/system-table-skills/querying-aws-athena/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "querying-aws-catalog": {
+      "commit": "385ac8bf4b7a3d2e1c75d0fad1e9c8f86c7266a1",
+      "computedHash": "2b0a5ed3171767c49ce3ec46e7a4e22572c26982eca00a6417787602c9bba001",
+      "skillPath": "skills/specialized-skills/system-table-skills/querying-aws-catalog/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "querying-aws-s3": {
+      "commit": "385ac8bf4b7a3d2e1c75d0fad1e9c8f86c7266a1",
+      "computedHash": "2020fab7c195a0404ca44498bc2a24c96a52687015dde2348ed8e1464af9c7e1",
+      "skillPath": "skills/specialized-skills/system-table-skills/querying-aws-s3/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "querying-data-lake": {
+      "commit": "385ac8bf4b7a3d2e1c75d0fad1e9c8f86c7266a1",
+      "computedHash": "eef561050dee0190a78ec0f0caeac97438c59bfe8f7b34931d213cf24f75ae4e",
+      "skillPath": "skills/specialized-skills/analytics-skills/querying-data-lake/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "route53": {
+      "commit": "385ac8bf4b7a3d2e1c75d0fad1e9c8f86c7266a1",
+      "computedHash": "f3f4641fd22af688bf845bb89c6860c7be5add7d9499e7d688dd45c8764b0313",
+      "skillPath": "skills/specialized-skills/networking-and-content-delivery-skills/route53/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "securing-s3-buckets": {
+      "commit": "385ac8bf4b7a3d2e1c75d0fad1e9c8f86c7266a1",
+      "computedHash": "858f0778238764548087928041b776831d7b5cc46ca896c3308e2bb4d70653f6",
+      "skillPath": "skills/specialized-skills/storage-skills/securing-s3-buckets/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "troubleshooting-s3-files": {
+      "commit": "385ac8bf4b7a3d2e1c75d0fad1e9c8f86c7266a1",
+      "computedHash": "fcb2f9cd20eeaab11b82d487a6dc1720d569af9870ca52abbc4953bad07ec30a",
+      "skillPath": "skills/specialized-skills/storage-skills/troubleshooting-s3-files/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

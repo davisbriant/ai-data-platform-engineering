@@ -5,13 +5,11 @@ s3:
     
 aws:
     region: "us-west-2"
-    keyId: "XXXXXX"
-    secretAccessKey: "XXXXXX"
 
 athena:
-    s3_staging_dir: "s3://wellrithms/athena/results/"
+    s3_staging_dir: "s3://447871798548-datalake-dev-spill/athena/results/"
     database: "AwsDataCatalog"
-    schema: "wellrithms"
+    schema: "wellrithms_dev_sources"
     region: "us-west-2"
 
 alerting:

@@ -1,0 +1,19 @@
+# OpenFood Facts dataset configuration
+dataset:
+  url: "https://huggingface.co/datasets/openfoodfacts/product-database/resolve/main/food.parquet"
+  name: "food.parquet"
+
+s3_target:
+  bucket: "447871798548-datalake-dev"
+  prefix: "sources/openfoodfacts/fulldb/"
+  key: "original.parquet"
+  
+# Athena configuration
+athena:
+  s3_staging_dir: "s3://447871798548-datalake-dev-spill/athena/results/"
+  database: "AwsDataCatalog"
+  schema: "openfoodfacts_dev_sources"
+  region: "us-west-2"
+
+# Full S3 path where the file will be stored
+full_s3_path: "{bucket}/{prefix}{key}"

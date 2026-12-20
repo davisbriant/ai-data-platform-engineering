@@ -1,0 +1,194 @@
+version: 2
+
+models:
+  - name: gold_dim_nutriments
+    description: >
+      Gold dimension unpivoting silver_products.nutriments
+      (array<struct<name, value, "100g", serving, unit, prepared_value,
+      prepared_100g, prepared_serving, prepared_unit>>) into one row per
+      product x nutrient. Key columns (code, nutrient_name) form the
+      composite grain; see tests/ for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: nutrient_name
+        description: Nutrient identifier as reported by OpenFoodFacts, e.g. `energy-kcal`, `fat`, `salt`.
+        tests:
+          - not_null
+      - name: value
+        description: Value as reported for the product (basis depends on the product's nutrition_data_per; may be null).
+      - name: value_100g
+        description: Value per 100 g.
+      - name: value_serving
+        description: Value per serving.
+      - name: unit
+        description: Measurement unit, e.g. `g`, `kcal`, `kJ`.
+      - name: prepared_value
+        description: Prepared (ready-to-eat) value, when reported; may be null.
+      - name: prepared_value_100g
+        description: Prepared value per 100 g.
+      - name: prepared_value_serving
+        description: Prepared value per serving.
+      - name: prepared_unit
+        description: Measurement unit for the prepared values.
+  - name: gold_dim_allergens_tags
+    description: >
+      Gold dimension unpivoting silver_products.allergens_tags
+      (array<string>) into one row per product x allergen position.
+      Key columns (code, allergens_tag_index) form the composite grain;
+      see tests/ for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: allergens_tag_index
+        description: 1-based position within the allergens_tags array for the product.
+        tests:
+          - not_null
+      - name: allergen_tag
+        description: Allergen tag as declared on the product (OpenFoodFacts controlled vocabulary, e.g. `en:peanuts`, `en:lactose`); `en:` prefix, or `en:none` when no allergens.
+  - name: gold_dim_categories_tags
+    description: >
+      Gold dimension unpivoting silver_products.categories_tags
+      (array<string>) into one row per product x category position.
+      Key columns (code, categories_tag_index) form the composite grain;
+      see tests/ for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: categories_tag_index
+        description: 1-based position within the categories_tags array for the product.
+        tests:
+          - not_null
+      - name: category_tag
+        description: Category tag as declared on the product (OpenFoodFacts controlled vocabulary, e.g. `en:breakfasts`, `en:drinks`); `en:` prefix, or `en:none` when no categories.
+  - name: gold_dim_packagings
+    description: >
+      Gold dimension unpivoting silver_products.packagings
+      (array<struct<material, number_of_units, quantity_per_unit,
+      quantity_per_unit_unit, quantity_per_unit_value, recycling,
+      shape, weight_measured>>) into one row per product x packaging position.
+      Key columns (code, packaging_index) form the composite grain. See tests/
+      for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: packaging_index
+        description: 1-based position within the packagings array for the product.
+        tests:
+          - not_null
+      - name: material
+        description: Packaging material (e.g., 'plastic', 'glass', 'cardboard').
+      - name: number_of_units
+        description: Number of units in the packaging.
+      - name: quantity_per_unit
+        description: Quantity description per unit (e.g., '500 ml').
+      - name: quantity_per_unit_unit
+        description: Unit of measurement for quantity_per_unit (e.g., 'ml', 'g').
+      - name: quantity_per_unit_value
+        description: Numeric value of quantity_per_unit.
+      - name: recycling
+        description: Recycling information.
+      - name: shape
+        description: Packaging shape (e.g., 'bottle', 'tray', 'box').
+      - name: weight_measured
+        description: Measured weight of the packaging in grams.
+  - name: gold_dim_images
+    description: >
+      Gold dimension unpivoting silver_products.images
+      (array<struct<key, imgid, rev, sizes (100/200/400/full buckets of
+      h/w), uploaded_t, uploader>>) into one row per product x image key.
+      The nested sizes struct is flattened into width/height pairs per
+      size bucket. Key columns (code, image_key) form the composite grain;
+      see tests/ for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: image_key
+        description: Image key as reported by OpenFoodFacts, e.g. `front_fr`, `ingredients_en`.
+        tests:
+          - not_null
+      - name: imgid
+        description: Numeric image identifier assigned by OpenFoodFacts.
+      - name: rev
+        description: Image revision number (last modification).
+      - name: width_100
+        description: Width of the 100px thumbnail.
+      - name: height_100
+        description: Height of the 100px thumbnail.
+      - name: width_200
+        description: Width of the 200px thumbnail.
+      - name: height_200
+        description: Height of the 200px thumbnail.
+      - name: width_400
+        description: Width of the 400px thumbnail.
+      - name: height_400
+        description: Height of the 400px thumbnail.
+      - name: width_full
+        description: Width of the full-resolution image.
+      - name: height_full
+        description: Height of the full-resolution image.
+      - name: uploaded_t
+        description: Upload timestamp in epoch seconds, as reported in silver.
+      - name: uploader
+        description: User who uploaded the image.
+  - name: gold_dim_traces_tags
+    description: >
+      Gold dimension unpivoting silver_products.traces_tags
+      (array<string>) into one row per product x trace position.
+      Key columns (code, traces_tag_index) form the composite grain;
+      see tests/ for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: traces_tag_index
+        description: 1-based position within the traces_tags array for the product.
+        tests:
+          - not_null
+      - name: trace_tag
+        description: Trace (allergen trace / contains) tag as declared on the product (OpenFoodFacts controlled vocabulary, e.g. `en:gluten`, `en:soybeans`); `en:` prefix.
+  - name: gold_dim_additives_tags
+    description: >
+      Gold dimension unpivoting silver_products.additives_tags
+      (array<string>) into one row per product x additive position.
+      Key columns (code, additives_tag_index) form the composite grain;
+      see tests/ for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: additives_tag_index
+        description: 1-based position within the additives_tags array for the product.
+        tests:
+          - not_null
+      - name: additive_tag
+        description: Additive tag as declared on the product (OpenFoodFacts controlled vocabulary, e.g. `en:e160a`, `en:e330`); `en:` prefix, or `en:none` when no additives.
+  - name: gold_dim_packaging_tags
+    description: >
+      Gold dimension unpivoting silver_products.packaging_tags
+      (array<string>) into one row per product x packaging tag position.
+      Key columns (code, packaging_tag_index) form the composite grain;
+      see tests/ for a composite uniqueness test.
+    columns:
+      - name: code
+        description: Product EAN / barcode (business key; FK to silver_products.code).
+        tests:
+          - not_null
+      - name: packaging_tag_index
+        description: 1-based position within the packaging_tags array for the product.
+        tests:
+          - not_null
+      - name: packaging_tag
+        description: Packaging tag as declared on the product (OpenFoodFacts controlled vocabulary, e.g. `en:box`, `en:glass-bottle`); `en:` prefix, or `en:none` when no packaging tags.
