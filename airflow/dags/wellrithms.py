@@ -15,14 +15,6 @@ import pendulum
 config_file_path = Path("/opt/airflow/dags/config")
 with open(config_file_path / "wellrithms.yaml") as config_file:
     config = yaml.safe_load(config_file)
-cred_file = os.environ.get("AWS_SHARED_CREDENTIALS_FILE")
-profile = os.environ.get("AWS_PROFILE", "default")
-aws_parser = configparser.ConfigParser()
-aws_parser.read(cred_file)
-config['aws']['keyId'] = aws_parser.get(profile, "aws_access_key_id", fallback=None)
-config['aws']['secretAccessKey'] = aws_parser.get(profile, "aws_secret_access_key", fallback=None)
-print(config)
-
 
 DBT_PROJECT_PATH = f'{os.environ.get('DBT_BASE_DIR')}/wellrithms'
 S3_SOURCE_PATH = f'wellrithms/test_data'

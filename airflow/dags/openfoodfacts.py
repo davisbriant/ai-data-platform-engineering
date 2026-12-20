@@ -1,0 +1,184 @@
+"""
+Airflow DAG to download OpenFood Facts parquet file from Hugging Face 
+and upload it to S3.
+"""
+
+from datetime import datetime, timedelta
+from airflow import DAG
+from airflow.operators.python import PythonOperator
+from airflow.providers.amazon.aws.operators.athena import AthenaOperator
+from airflow.decorators import dag, task 
+from cosmos import DbtDag, DbtTaskGroup, ProjectConfig, ProfileConfig, ExecutionConfig
+from cosmos.profiles import AthenaAccessKeyProfileMapping
+import subprocess
+import os
+import yaml
+
+# Import our utility function
+import sys
+sys.path.append('/opt/airflow/dags/includes/utils')
+from athena_utils import convert_duckdb_fields_schema_to_athena_fields_schema
+
+# Default arguments for the DAG
+default_args = {
+    'owner': 'data-platform',
+    'depends_on_past': False,
+    'start_date': datetime(2023, 1, 1),
+    'email_on_failure': False,
+    'email_on_retry': False,
+    'retries': 1,
+    'retry_delay': timedelta(minutes=5),
+}
+
+def load_config():
+    """
+    Load configuration from YAML file
+    """
+    config_path = '/opt/airflow/dags/config/openfoodfacts.yaml'
+    with open(config_path, 'r') as file:
+        config = yaml.safe_load(file)
+    return config
+
+def download_and_upload_parquet():
+    """
+    Download parquet file from Hugging Face URL and upload it to S3
+    """
+    # Load configuration
+    config = load_config()
+    
+    # Get values from config
+    url = config['dataset']['url']
+    s3_bucket = config['s3_target']['bucket']
+    s3_prefix = config['s3_target']['prefix']
+    s3_key = config['s3_target']['key']
+    
+    temp_file_path = '/tmp/food.parquet'
+    
+    try:
+        # Download the parquet file using curl
+        download_cmd = [
+            'curl', '-L', '-o', temp_file_path,
+            url
+        ]
+        
+        print(f"Downloading file from {url}")
+        result = subprocess.run(download_cmd, check=True, capture_output=True, text=True)
+        print("Download completed successfully.")
+        
+        # Verify file was downloaded
+        if not os.path.exists(temp_file_path):
+            raise Exception(f"File was not downloaded to {temp_file_path}")
+        
+        # Upload to S3 using the new function from s3_utils - this will use the mounted credentials
+        from includes.utils.s3_utils import s3Utils
+        
+        # Create minimal config for s3Utils (credentials provided by environment/mounted files)
+        s3_config = {
+            'aws': {
+                'secretAccessKey': '',  # Will rely on environment/IAM role
+                'keyId': '',  # Will rely on environment/IAM role
+                'region': config['athena']['region']  # Use from athena config
+            },
+            's3': {
+                'bucket': s3_bucket,
+                'prefix': s3_prefix,
+                'source_prefix': 'sources'
+            }
+        }
+        
+        s3_util = s3Utils(s3_config)
+        s3_util.uploadFileToS3(temp_file_path, s3_key)
+        print("Upload completed successfully.")
+        
+        # Cleanup the temporary file
+        os.unlink(temp_file_path)
+        
+        return f"Successfully downloaded and uploaded {url} to s3://{s3_bucket}/{s3_prefix}{s3_key}"
+        
+    except subprocess.CalledProcessError as e:
+        print(f"Command failed with return code {e.returncode}")
+        print(f"Error output: {e.stderr}")
+        raise
+    except Exception as e:
+        print(f"An error occurred: {str(e)}")
+        # Try to clean up in case of errors
+        if os.path.exists(temp_file_path):
+            os.unlink(temp_file_path)
+        raise
+
+# DAG definition using context manager pattern for task group compatibility  
+with DAG(
+    dag_id='openfoodfacts',
+    default_args=default_args,
+    description='Download OpenFood Facts parquet from Hugging Face and upload to S3',
+    schedule='@monthly',  # Run monthly
+    catchup=False,
+    tags=['openfoodfacts', 's3', 'data-download']
+) as dag:
+
+    # Task to download and upload parquet file
+    download_upload_task = PythonOperator(
+        task_id='download_and_upload_parquet',
+        python_callable=download_and_upload_parquet,
+        dag=dag,
+    )
+
+    # Define the database and schema for the table using config
+    config = load_config()
+    database = config['athena']['database']
+    schema = config['athena']['schema']
+    table_name = "openfoodfacts_raw"
+
+    # Task for dropping table - using AthenaOperator following the pattern from wellrithms.py
+    drop_table_task = AthenaOperator(
+        task_id='drop_openfoodfacts_table',
+        query=f"""DROP TABLE IF EXISTS {database}.{schema}.{table_name}""",
+        database=database,
+        output_location=config['athena']['s3_staging_dir'],
+        sleep_time=30,
+        aws_conn_id=None,
+        region_name=config['athena']['region'],
+        dag=dag,
+    )
+
+    # Task for creating table - using dynamic schema from DuckDB
+    create_table_task = AthenaOperator(
+        task_id='create_openfoodfacts_table',
+        query=f"""CREATE EXTERNAL TABLE IF NOT EXISTS {schema}.{table_name} ({',\n'.join(convert_duckdb_fields_schema_to_athena_fields_schema('/opt/airflow/dags/includes/schemas/food_schema.csv'))}
+        )
+        STORED AS PARQUET
+        LOCATION 's3://{config["s3_target"]["bucket"]}/{config["s3_target"]["prefix"]}'
+        TBLPROPERTIES ('parquet.compression'='SNAPPY')""",
+        database=database,
+        output_location=config['athena']['s3_staging_dir'],
+        sleep_time=30,
+        aws_conn_id=None,
+        region_name=config['athena']['region'],
+        dag=dag,
+    )
+
+    # Create DbtTaskGroup inside DAG context  
+    profile_config = ProfileConfig(
+        profile_name="openfoodfacts",
+        target_name="dev",
+        profiles_yml_filepath="/opt/airflow/.dbt/profiles.yml"
+    )
+
+    athena_dbt_tasks = DbtTaskGroup(
+        group_id="athena_dbt_models",
+        project_config=ProjectConfig(
+            dbt_project_path=f'{os.environ.get("DBT_BASE_DIR")}/openfoodfacts',
+        ),
+        profile_config=profile_config,
+        execution_config=ExecutionConfig(
+            dbt_executable_path=os.environ.get("DBT_EXECUTABLE_PATH"),
+        ),
+        operator_args={
+            "install_deps": True,
+            "full_refresh": False, 
+            "fail_fast": True     
+        },
+    )
+
+    # Set up dependencies - now using AthenaOperator for the drop and create within DAG context
+    download_upload_task >> drop_table_task >> create_table_task >> athena_dbt_tasks
