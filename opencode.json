@@ -2,7 +2,7 @@
   "$schema": "https://opencode.ai",
   "model": "ollama/qwen38-agent:27b",
   "compaction": {
-    "auto": false
+    "auto": true
   },
   "provider": {
     "ollama": {
@@ -29,12 +29,12 @@
           }
         },
         "qwen38-agent:27b": {
-          "name": "Qwen 3.8 27B (32K Data Eng)",
+          "name": "Qwen 3.8 27B (64K Data Eng)",
           "tools": true,
           "limit": {
-            "context": 26624,
-            "output": 4096
-          }
+            "context": 65536,
+            "output": 8192
+          },
         },
         "qwen-agent:14b": {
           "name": "Qwen 2.5 Coder 14B (Fast 48K)",
@@ -58,26 +58,31 @@
   "tools": {
     "aws-dataprocessing_*": false,
     "aws-mcp_*": false,
-    "task": true
+    "task": true,
+    "subagent": true
   },
   "agent": {
     "build": {
-      "model": "ollama/qwen3-coder-agent:30b-128k",
+      "model": "ollama/qwen38-agent:27b",
+      "prompt": "You do not have direct AWS Glue or Athena tools. Whenever you need to inspect Glue Data Catalog schemas, validate Athena SQL syntax with EXPLAIN, or run Athena queries, invoke the `data-platform` subagent using the `subagent` tool.",
       "tools": {
+        "bash": true,
         "task": true,
+        "subagent": true,
         "aws-dataprocessing_*": false,
         "aws-mcp_*": false
       }
     },
     "data-platform": {
-      "description": "Queries AWS Glue Data Catalog schemas and runs Amazon Athena SQL queries via MCP. Invoke this subagent whenever you need live Glue table metadata, column types, or Athena query validation.",
-      "mode": "all",
+      "description": "Queries AWS Glue Data Catalog schemas and runs Amazon Athena SQL queries via MCP. Invoke this subagent whenever you need live Glue table metadata, column types, or Athena EXPLAIN query validation.",
+      "mode": "subagent",
       "model": "ollama/qwen3-coder-agent:30b-128k",
       "prompt": "{file:./.opencode/prompts/data-platform.md}",
       "tools": {
         "aws-dataprocessing_*": true,
         "aws-mcp_*": true,
-        "task": false
+        "task": false,
+        "subagent": false
       }
     }
   },
@@ -97,6 +102,7 @@
     },
     "aws-mcp": {
       "type": "local",
+      "protocol": "2026-07-28",
       "command": [
         "uvx",
         "mcp-proxy-for-aws@latest",

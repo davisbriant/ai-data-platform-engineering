@@ -51,8 +51,8 @@ def download_and_upload_parquet():
     s3_bucket = config['s3_target']['bucket']
     s3_prefix = config['s3_target']['prefix']
     s3_key = config['s3_target']['key']
-    
-    temp_file_path = '/tmp/food.parquet'
+    temp_file_path = config['dataset']['temp_file_path']
+    schema_csv_path = config['dataset']['schema_csv_path']
     
     try:
         # Download the parquet file using curl
@@ -68,6 +68,25 @@ def download_and_upload_parquet():
         # Verify file was downloaded
         if not os.path.exists(temp_file_path):
             raise Exception(f"File was not downloaded to {temp_file_path}")
+        
+        # Run DuckDB describe query and save to CSV file for schema
+        import duckdb
+        import csv
+        
+        conn = duckdb.connect()
+        describe_result = conn.execute(f"DESCRIBE SELECT * FROM '{temp_file_path}'").fetchall()
+        conn.close()
+        
+        # Save the result to a CSV file
+        with open(schema_csv_path, 'w', newline='') as csvfile:
+            writer = csv.writer(csvfile)
+            # Write header
+            writer.writerow(['column_name', 'column_type'])
+            # Write data rows
+            for row in describe_result:
+                writer.writerow([row[0], row[1]])  # column name and type
+        
+        print(f"DuckDB describe output saved to {schema_csv_path}")
         
         # Upload to S3 using the new function from s3_utils - this will use the mounted credentials
         from includes.utils.s3_utils import s3Utils
@@ -90,7 +109,7 @@ def download_and_upload_parquet():
         s3_util.uploadFileToS3(temp_file_path, s3_key)
         print("Upload completed successfully.")
         
-        # Cleanup the temporary file
+        # Cleanup the temporary file but keep the schema CSV for table creation
         os.unlink(temp_file_path)
         
         return f"Successfully downloaded and uploaded {url} to s3://{s3_bucket}/{s3_prefix}{s3_key}"
@@ -105,6 +124,40 @@ def download_and_upload_parquet():
         if os.path.exists(temp_file_path):
             os.unlink(temp_file_path)
         raise
+
+def generate_table_sql(**context):
+    """
+    Generate CREATE TABLE SQL from CSV schema and return it via XCom for use in AthenaOperator
+    """
+    config = load_config()
+    schema_csv_path = config['dataset']['schema_csv_path']
+    
+    # Verify schema file exists (it should be created by download task)
+    if not os.path.exists(schema_csv_path):
+        raise Exception(f"Schema CSV file does not exist: {schema_csv_path}")
+    
+    # Generate field definitions using the existing utility function
+    fields = convert_duckdb_fields_schema_to_athena_fields_schema(schema_csv_path)
+    fields_str = ',\n'.join(fields)
+    
+    s3_bucket = config['s3_target']['bucket']
+    s3_prefix = config['s3_target']['prefix']
+    database = config['athena']['database']
+    schema = config['athena']['schema'] 
+    table_name = "openfoodfacts_raw"
+    
+    # Build the complete SQL command
+    query = f"""CREATE EXTERNAL TABLE IF NOT EXISTS {schema}.{table_name} (
+{fields_str}
+)
+STORED AS PARQUET
+LOCATION 's3://{s3_bucket}/{s3_prefix}'
+TBLPROPERTIES ('parquet.compression'='SNAPPY')"""
+    
+    print(f"Generated table creation SQL with {len(fields)} fields")
+    
+    # Return the query for use in next task via XCom
+    return query
 
 # DAG definition using context manager pattern for task group compatibility  
 with DAG(
@@ -141,14 +194,17 @@ with DAG(
         dag=dag,
     )
 
-    # Task for creating table - using dynamic schema from DuckDB
+    # Task to generate the table SQL (this will pass it to next task via XCom)
+    generate_sql_task = PythonOperator(
+        task_id='generate_table_sql',
+        python_callable=generate_table_sql,
+        dag=dag,
+    )
+
+    # Final task that actually creates the table using the generated SQL
     create_table_task = AthenaOperator(
-        task_id='create_openfoodfacts_table',
-        query=f"""CREATE EXTERNAL TABLE IF NOT EXISTS {schema}.{table_name} ({',\n'.join(convert_duckdb_fields_schema_to_athena_fields_schema('/opt/airflow/dags/includes/schemas/food_schema.csv'))}
-        )
-        STORED AS PARQUET
-        LOCATION 's3://{config["s3_target"]["bucket"]}/{config["s3_target"]["prefix"]}'
-        TBLPROPERTIES ('parquet.compression'='SNAPPY')""",
+        task_id='create_openfoodfacts_table_final',
+        query="{{ task_instance.xcom_pull(task_ids='generate_table_sql') }}",
         database=database,
         output_location=config['athena']['s3_staging_dir'],
         sleep_time=30,
@@ -180,5 +236,5 @@ with DAG(
         },
     )
 
-    # Set up dependencies - now using AthenaOperator for the drop and create within DAG context
-    download_upload_task >> drop_table_task >> create_table_task >> athena_dbt_tasks
+    # Set up dependencies - ensure all steps run in correct order
+    download_upload_task >> drop_table_task >> generate_sql_task >> create_table_task >> athena_dbt_tasks

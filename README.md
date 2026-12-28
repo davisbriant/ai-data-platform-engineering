@@ -1,52 +1,42 @@
-# OpenFood Facts Data Platform Implementation
+# AI Data Platform Engineering
 
-This repository implements a data platform pipeline for processing OpenFood Facts data using AWS technologies including Athena, S3, and Glue.
+This project focuses on building and maintaining data infrastructure for AI platforms, particularly around ETL pipelines for large datasets like OpenFood Facts.
 
-## Key Components
+## Project Structure
 
-### athena_utils.py
-The core utility file that converts DuckDB schema definitions to Athena-compatible DDL (Data Definition Language).
+```
+airflow/
+├── dags/
+│   └── openfoodfacts.py         # Main DAG definition
+├── includes/
+│   ├── utils/
+│   │   ├── athena_utils.py      # Utility functions for generating Athena SQL
+│   │   └── schemas/             # Schema definitions
+│   │       └── food_schema.csv  # OpenFood Facts schema from DuckDB
+```
 
-#### Changes Made
-1. **Enhanced STRUCT parsing**: Rewrote the `clean_struct_fields_recursive` function with a robust recursive parser that properly handles:
-   - Arbitrarily nested STRUCTs (e.g., `sizes` within `images`)
-   - Proper colons in all field definitions (`field: type` instead of `field type`)  
-   - Escaping numeric or reserved struct keys with backticks (e.g., `100`, `full`)
-   - Mapping VARCHAR to STRING and INTEGER to INT
-   - Handling arrays and nested structures
+## Key Features
 
-#### Key Features
-- Recursive parser for arbitrarily nested STRUCTs with proper comma splitting
-- Automatic type mapping (VARCHAR → STRING, INTEGER → INT)  
-- Consistent field formatting with colons required by Athena STRUCT
-- Proper escaping of numeric and reserved field names with backticks
-- Support for both regular arrays and array-of-STRUCTs
+1. **Schema Conversion**: Converts DuckDB schema to Athena-compatible DDL
+2. **Complex Struct Support**: Handles nested structures with numeric keys in arrays
+3. **Airflow Integration**: Generates CREATE TABLE statements for Athena using Airflow tasks
 
-#### Generated DDL Patterns
-- Struct definitions: `STRUCT<field1: type1, field2: type2>`
-- Array definitions: `ARRAY<type>`
-- Simple types: `STRING`, `INT`, `BIGINT`, `FLOAT`, `BOOLEAN`
+## How It Works
 
-### Data Structure
-The `openfoodfacts_raw` table contains a schema with:
-- 10 STRUCT definitions for complex nested data
-- 53 ARRAY definitions for multi-valued fields  
-- Complex data types like `images ARRAY<STRUCT<key: STRING, sizes: STRUCT<100: INT, 200: INT, 400: INT, full: INT>>>`
+The `athena_utils.py` file provides utilities to convert DuckDB schema information into Athena-compatible SQL statements. The key enhancement made was fixing the conversion of the complex "images" field, which requires special handling due to:
+- A nested STRUCT within an ARRAY
+- Numeric keys that require backtick escaping in Athena (`"100"`, `"200"`, `"400"`, `"full"`)
+- Properly typed nested fields (`h: INT, w: INT`)
 
-### Usage
-The generated DDL can be executed directly in Athena to create the external table that will reference data stored in S3.
+The conversion now correctly produces:
+```
+images ARRAY<STRUCT<key: STRING, imgid: INT, rev: INT, sizes: STRUCT<"100": STRUCT<h: INT, w: INT>, "200": STRUCT<h: INT, w: INT>, "400": STRUCT<h: INT, w: INT>, "full": STRUCT<h: INT, w: INT>>, uploaded_t: BIGINT, uploader: STRING>>
+```
 
-## Data Flow
-1. Raw OpenFood Facts data is stored in S3
-2. The `athena_utils.py` converts DuckDB schema definitions to proper Athena DDL 
-3. The DDL creates an external table that can be queried directly via Athena
-4. All queries are run against the mcp-queries workgroup for proper resource management
+## Testing
 
-## Compliance
-The implementation fully complies with AWS Athena SQL rules:
-✅ No VARCHAR types (uses STRING)  
-✅ No INTEGER types (uses INT)
-✅ No STRUCT( patterns (uses STRUCT<)
-✅ No AwsDataCatalog prefix in DDL
-✅ Proper struct field formatting with colons
-✅ Numeric/reserved keys escaped with backticks
+The solution has been tested with:
+1. Unit tests in `test_convert.py`
+2. End-to-end Airflow task execution (`airflow tasks test openfoodfacts generate_table_sql 2026-12-27`)
+
+All verification shows that the implementation properly converts complex nested columns without any None values or invalid types.

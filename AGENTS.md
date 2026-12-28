@@ -1,5 +1,12 @@
 # Project Engineering Rules
 
+## Definition of Done (Hard Gates — Do Not Skip)
+- **Edit target files in-place:** NEVER create duplicate files like `*_fixed.py` or `*_summary.md` unless explicitly requested.
+- **No silent fallbacks:** NEVER return `None` or coerce unparsed `STRUCT(`, `MAP(`, or `[]` types to `STRING`—raise `ValueError` on parse errors.
+- **Mandatory worker verification before answering:** You MUST run `docker exec ai-data-platform-engineering-airflow-worker-1 airflow tasks test openfoodfacts generate_table_sql 2026-12-27` (or the relevant `python3 -c` assertion inside `ai-data-platform-engineering-airflow-worker-1`) via `bash` and inspect the actual stdout BEFORE claiming a fix works.
+- **Live Athena verification:** Delegate to `data-platform` to validate the generated DDL and run `SELECT <nested_columns> FROM <db>.<table> LIMIT 1` before finishing.
+- **No column-specific hardcodes or regex struct hacks:** Never fix a schema parser bug with `if column_name == ...:` special cases, and never parse nested `STRUCT(...)` with `re.search`—always use balanced-parenthesis depth tracking.
+
 ## Context & Tool Efficiency
 - Never dump full Parquet files or large query outputs into stdout. Always use `DESCRIBE SELECT * FROM read_parquet('...')` or `LIMIT 5`.
 - Read targeted line ranges in large files instead of loading entire files repeatedly.
@@ -15,21 +22,41 @@
 - Do not use DuckDB-only syntax (`DESCRIBE`, `CREATE OR REPLACE TABLE ... AS SELECT` with local file paths) inside Athena DDL or dbt models targeting Athena.
 - For Astronomer Cosmos (`DbtTaskGroup`), keep `ProjectConfig`, `ProfileConfig`, and `ExecutionConfig` explicit and aligned with `/usr/local/airflow/dbt_venv/bin/dbt`.
 
-## Mandatory Code & SQL Verification
-- Whenever you write or modify a Python utility, parser, or SQL generator, write and run a `python3 -c` assertion check via `bash` before completing the task.
-- For Athena DDL generators (`athena_utils.py`), run the function against the actual schema CSV/Parquet metadata and assert that the output contains zero instances of `VARCHAR`, `INTEGER`, `STRUCT(`, `"`, or `AwsDataCatalog.`.
-- Never mark a task complete until the verification script exits with status `0` and you have inspected the generated SQL output.
-- **Python Environment:** Always execute Python commands using the project virtual environment (`.venv/bin/python` if not already activated) and prefer Python's built-in `csv` module over `pandas` in lightweight Airflow utilities like `athena_utils.py`.
+## Mandatory Code, Airflow & SQL Verification
+- **Execution Environment:** Never run `airflow` or project Python verification scripts on the host machine (`.venv/bin/python`) or inside `ai-data-platform-engineering-airflow-apiserver-1`. Always run them inside the worker container via `docker exec` (without `-it`):
+  - **Python / unit assertions:** `docker exec ai-data-platform-engineering-airflow-worker-1 python3 -c "..."`
+  - **Airflow CLI task tests:** `docker exec ai-data-platform-engineering-airflow-worker-1 airflow tasks test <dag_id> <task_id> <logical_date>`
+    *(Example: `docker exec ai-data-platform-engineering-airflow-worker-1 airflow tasks test openfoodfacts generate_table_sql 2026-12-26`)*
+- Whenever you write or modify a Python utility, parser, or SQL generator, run a `python3 -c` assertion check inside `ai-data-platform-engineering-airflow-worker-1` before completing the task.
+- For Athena DDL generators (`athena_utils.py`), run the function against the actual schema CSV/Parquet metadata inside the worker container and assert that the output contains zero instances of `VARCHAR`, `INTEGER`, `STRUCT(`, `"`, or `AwsDataCatalog.`.
+- Never mark a task complete until the verification script / Airflow task test exits with status `0` and you have inspected the generated SQL output.
 
 
 ## Subagent Delegation (`data-platform`)
-- You (`build`) do NOT have direct `aws-dataprocessing` or `aws-mcp` tools enabled; you MUST delegate all live AWS Glue, S3, and Amazon Athena queries or DDL validation (`EXPLAIN`, `CREATE EXTERNAL TABLE`, `get-table`) to the `data-platform` subagent using the `task` tool.
+- You (`build`) do NOT have direct `aws-dataprocessing` or `aws-mcp` tools enabled; you MUST delegate all live AWS Glue, S3, and Amazon Athena queries or DDL validation (`EXPLAIN`, `CREATE EXTERNAL TABLE`, `get-table`) to the `data-platform` subagent.
 - NEVER shell out to `aws` CLI commands or create local `boto3` helper scripts to query or mutate AWS resources.
-- NEVER claim you cannot invoke `data-platform` or invent a tool named `subagent`. The tool name is strictly `task`.
-- Always invoke the `task` tool with these exact parameters:
-  - `subagent_type`: `"data-platform"`
-  - `description`: Short 3–5 word summary (e.g., `"Query bronze_products in Athena"`)
+- Invoke the `data-platform` subagent using the subagent tool (`subagent` / `task`) with:
+  - `agent` / `subagent_type`: `"data-platform"`
+  - `description`: Short 3–5 word summary (e.g., `"Validate Athena DDL with EXPLAIN"`)
   - `prompt`: Complete instructions including the exact SQL/DDL string, target database, and `work_group: "mcp-queries"`.
+- Wait for the `data-platform` subagent's response and report its verified result—do not attempt to run `tools["aws-dataprocessing"]` yourself.
 - Never create new S3 buckets, Athena workgroups, IAM roles, or Glue databases—always instruct `data-platform` to reuse existing resources (workgroup `mcp-queries`, staging bucket `s3://447871798548-us-west-2-athena-results-bucket-q7gg0odmqk/`).
 - Never claim an AWS Glue, Athena, or S3 resource was created or updated until `data-platform` has executed it and verified the live state via `get-table` or Athena query results.
-- Invoke task as a direct top-level tool call—NEVER call tools.task(...) inside the execute JavaScript sandbox.
+
+## Mandatory Code, Airflow & SQL Verification
+- **Container Paths & Commands:** Inside `ai-data-platform-engineering-airflow-worker-1`, DAGs live at `/opt/airflow/dags` (never `/home/brian/...`).
+- **Testing Airflow Tasks:** Always verify DAG tasks directly using the Airflow CLI in the worker container (without `-it`):
+  `docker exec ai-data-platform-engineering-airflow-worker-1 airflow tasks test openfoodfacts generate_table_sql 2026-12-27`
+- **Quick Python Unit Checks:** When testing `athena_utils.py` directly inside the worker container, import from `/opt/airflow/dags/includes/utils`:
+  `docker exec ai-data-platform-engineering-airflow-worker-1 python3 -c "import sys; sys.path.insert(0, '/opt/airflow/dags/includes/utils'); import athena_utils; ..."`
+- **Keep `execute` Calls Small:** Never read or dump entire files inside `execute` JS scripts—use the `read` tool with `offset`/`limit` on small line ranges instead.
+- For Athena DDL generators (`athena_utils.py`), assert that the output contains zero instances of `VARCHAR`, `INTEGER`, `STRUCT(`, `"`, `None`, or `AwsDataCatalog.`.
+
+## Root-Cause Debugging & Schema Fidelity
+- **Trace Source Before Patching:** If generated DDL contains `None`, missing subfields, or unexpected types, always inspect the exact source row in `food_schema.csv` (`grep -i "<field>" ...`) first and compare every nested subfield 1-to-1 against the generated output.
+- **No Silent Type Fallbacks:** Never coerce a failed `STRUCT(`, `MAP(`, or `[]` parse to `STRING` or `None`. Raise a `ValueError` so parser bugs fail loudly during unit tests rather than failing later at query time.
+- **Verify Parquet Type Alignment:** Syntax checks (`CREATE EXTERNAL TABLE` / `EXPLAIN`) do not validate physical Parquet column types. Always have `data-platform` run `SELECT <nested_columns> FROM <db>.<table> LIMIT 1` against the live S3 Parquet data to confirm zero `PARQUET_COLUMN_TYPE_MISMATCH` errors.
+
+
+
+

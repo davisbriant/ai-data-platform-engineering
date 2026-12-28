@@ -2,6 +2,8 @@
 dataset:
   url: "https://huggingface.co/datasets/openfoodfacts/product-database/resolve/main/food.parquet"
   name: "food.parquet"
+  temp_file_path: "/tmp/food.parquet"
+  schema_csv_path: "/opt/airflow/dags/includes/schemas/food_schema.csv"
 
 s3_target:
   bucket: "447871798548-datalake-dev"
