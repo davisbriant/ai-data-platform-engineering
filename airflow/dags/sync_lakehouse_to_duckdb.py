@@ -1,19 +1,23 @@
 from datetime import datetime, timedelta
 from pathlib import Path
 import os
+import re
+import sys
 from airflow.models import DAG
-from airflow.operators.python import PythonOperator
-from airflow.operators.bash import BashOperator
+from airflow.providers.standard.operators.python import PythonOperator
+from airflow.providers.standard.operators.bash import BashOperator
 
-AWS_ACCOUNT_ID = os.environ.get("AWS_ACCOUNT_ID", "447871798548")
-GLUE_REGION = os.environ.get("AWS_REGION", "us-west-2")
+# Import our utility function (same pattern as openfoodfacts.py)
+sys.path.append("/opt/airflow/dags/includes/utils")
+from athena_utils import get_gold_schemas
+
 # Define tracking paths mirroring your Docker volumes
 DUCKDB_FILE_PATH_GREEN = "/opt/airflow/data/duckdb/lakehouse_staging.duckdb"
 DUCKDB_FILE_PATH_BLUE = "/opt/airflow/data/duckdb/lakehouse.duckdb"
 
-ALLOWED_SCHEMAS = ["wellrithms_dev_gold", "wellrithms_prod_gold"]
 
 def seed_iceberg_tables():
+    import boto3
     import duckdb
     import os
     
@@ -33,23 +37,43 @@ def seed_iceberg_tables():
     print("Configuring S3 verification profiles...")
     con.execute("CREATE OR REPLACE SECRET aws_secret (TYPE s3, PROVIDER credential_chain);")
     
-    # 🧠 THE FIX: Set the AWS region globally instead of inside the ATTACH statement
-    GLUE_REGION = os.environ.get("AWS_REGION", "us-west-2")
-    con.execute(f"SET s3_region='{GLUE_REGION}';")
-    
-    # 2. Formally link the AWS Glue Iceberg Catalog database instance
-    AWS_ACCOUNT_ID = os.environ.get("AWS_ACCOUNT_ID", "447871798548")
-    
-    print(f"Attaching Glue Iceberg catalog for Account: {AWS_ACCOUNT_ID}...")
+    # 🧠 Resolve the region and account from the worker's own boto3 session —
+    # no hard-coded fallbacks for either.
+    print("Resolving AWS account ID and region from the worker's boto3 session...")
+    session = boto3.session.Session()
+    glue_region = session.region_name
+    if not glue_region:
+        raise ValueError(
+            "boto3 session has no resolved region; "
+            "refusing to continue without an explicit AWS_REGION / provider chain region."
+        )
+    con.execute(f"SET s3_region='{glue_region}';")
+
+    aws_account_id = session.client("sts").get_caller_identity()["Account"]
+    if not (isinstance(aws_account_id, str) and re.fullmatch(r"\d{12}", aws_account_id)):
+        raise ValueError(
+            f"Unexpected STS account ID (expected 12-digit numeric string): {aws_account_id!r}"
+        )
+    print(f"Resolved AWS account ID via STS: {aws_account_id}")
+    print(f"Resolved Glue region from session: {glue_region}")
+
+    # Dynamically resolved from the live Glue Data Catalog: dev gold databases
+    # (env defaults to "dev"; pass it explicitly for other environments, e.g.
+    # get_gold_schemas(env="prod"))
+    allowed_schemas = get_gold_schemas()
+    if not allowed_schemas:
+        raise RuntimeError("No *_dev_gold schemas found in the Glue Data Catalog; refusing to run an empty sync.")
+
+    print(f"Attaching Glue Iceberg catalog for Account: {aws_account_id}...")
 
     con.execute(f"""
-        ATTACH '{AWS_ACCOUNT_ID}' AS ice_lake (
+        ATTACH '{aws_account_id}' AS ice_lake (
             TYPE ICEBERG, 
             ENDPOINT_TYPE 'glue'
         );
     """)
     
-    for schema in ALLOWED_SCHEMAS:
+    for schema in allowed_schemas:
         print(f"Syncing whitelisted schema: {schema}")
         con.execute(f"CREATE SCHEMA IF NOT EXISTS {schema};")
         
@@ -99,4 +123,4 @@ with DAG(
         bash_command=f"mv {DUCKDB_FILE_PATH_GREEN} {DUCKDB_FILE_PATH_BLUE}",
     )
 
-seed_lakehouse >> deploy_to_prod
+    seed_lakehouse >> deploy_to_prod
