@@ -22,6 +22,8 @@ silently coerced to STRING.
 import csv
 import os
 
+import boto3
+
 
 # ---------------------------------------------------------------------------
 # Simple scalar type map (DuckDB -> Athena). Keys are upper-cased DuckDB type
@@ -354,6 +356,64 @@ def sanitize_table_name(table_reference):
     elif len(parts) > 2:
         return f"{parts[-2]}.{parts[-1]}"
     raise ValueError(f"Invalid table reference format: {table_reference}")
+
+
+def get_gold_schemas(region=None, env="dev"):
+    """
+    Dynamically list all Glue Data Catalog databases whose name matches the
+    ``_`` + ``env`` + ``_gold`` pattern (e.g. ``env="dev"`` matches
+    ``wellrithms_dev_gold``).
+
+    Replaces hard-coded whitelist constants (e.g. a fixed list of schemas in
+    a DAG) with a list derived from the live Glue catalog, so newly created
+    ``*_{env}_gold`` databases in the selected environment are picked up
+    automatically.
+
+    Uses the Glue ``get_databases`` API (paginated) rather than an Athena
+    query: no execution cost, no workgroup dependency, and it works even if
+    some registered catalogs are not queryable via Athena.
+
+    Args:
+        region (str, optional): Region of the Glue catalog. Defaults to the
+            ``AWS_REGION`` environment variable, then ``us-west-2``.
+        env (str, optional): Environment segment of the database name, used
+            to filter ``*_{env}_gold`` databases (e.g. ``"dev"`` or
+            ``"prod"``). Hard-coded default of ``"dev"`` for now; plumb an
+            external config value here when it needs to become dynamic.
+
+    Returns:
+        list: Sorted list of database names ending in ``_{env}_gold``. An
+            empty list is returned if no matching databases exist.
+
+    Raises:
+        RuntimeError: If the Glue ``ListDatabases`` call fails (e.g.
+            credentials missing, catalog unreachable). It is never coerced
+            to an empty list, so an unauth failure is not mistaken for
+            "no gold schemas exist".
+    """
+    import botocore.exceptions
+
+    if not env or not str(env).strip():
+        raise ValueError("env must be a non-empty environment name (e.g. 'dev' or 'prod')")
+
+    region = region or os.environ.get("AWS_REGION", "us-west-2")
+    suffix = f"_{env}_gold"
+    glue = boto3.client("glue", region_name=region)
+
+    names = []
+    try:
+        paginator = glue.get_paginator("get_databases")
+        for page in paginator.paginate():
+            for db in page.get("DatabaseList", []):
+                name = db.get("Name")
+                if name:
+                    names.append(name)
+    except botocore.exceptions.ClientError as e:
+        raise RuntimeError(
+            "Failed to list Glue catalog databases in %s: %s" % (region, e)
+        )
+
+    return sorted(n for n in names if n.endswith(suffix))
 
 
 def generate_athena_ddl_from_csv(csv_file, table_name, schema_name):

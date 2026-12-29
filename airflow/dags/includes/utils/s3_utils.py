@@ -8,14 +8,41 @@ from datetime import date, datetime, time, timedelta
 
 class s3Utils:
     def __init__(self, config):
-        self.config = config 
-        self.region = config['aws']['region']
+        self.config = config
+        aws_cfg = config.get('aws') or {}
+
+        # Only pass explicit credentials if they are non-empty; passing ''
+        # would override the default credential chain (env / mounted
+        # ~/.aws credentials / IAM role) and break authentication.
+        session_kwargs = {}
+        region = aws_cfg.get('region') or None
+        if region:
+            session_kwargs['region_name'] = region
+        key_id = aws_cfg.get('keyId') or None
+        if key_id:
+            session_kwargs['aws_access_key_id'] = key_id
+        secret = aws_cfg.get('secretAccessKey') or None
+        if secret:
+            session_kwargs['aws_secret_access_key'] = secret
+
+        # Default credential chain unless explicit (non-empty) keys supplied above.
+        self.session = boto3.session.Session(**session_kwargs)
+
+        # Fall back to the session's resolved region; fail loudly if unavailable.
+        self.region = region or self.session.region_name
+        if not self.region:
+            raise ValueError(
+                "s3Utils: no region resolved from config['aws']['region'] or "
+                "boto3.session.Session().region_name; set AWS_DEFAULT_REGION / "
+                "AWS_REGION or pass config['aws']['region']"
+            )
+
         self.bucket = config['s3']['bucket']
         self.prefix = config['s3']['prefix']
         self.source_prefix = config['s3'].get('source_prefix', None)
 
     def getS3(self):
-        resource = boto3.resource('s3')
+        resource = self.session.resource('s3')
         return resource
 
     def deleteFromS3(self, key):
@@ -49,10 +76,7 @@ class s3Utils:
         return response
 
     def getSession(self):
-        session = boto3.Session(
-            region_name=self.region,
-        )
-        return session
+        return self.session
 
     def csvToJsonS3(self, path, file):
         convertedAt = datetime.now()

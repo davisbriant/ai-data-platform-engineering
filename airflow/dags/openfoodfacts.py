@@ -5,9 +5,8 @@ and upload it to S3.
 
 from datetime import datetime, timedelta
 from airflow import DAG
-from airflow.operators.python import PythonOperator
+from airflow.providers.standard.operators.python import PythonOperator
 from airflow.providers.amazon.aws.operators.athena import AthenaOperator
-from airflow.decorators import dag, task 
 from cosmos import DbtDag, DbtTaskGroup, ProjectConfig, ProfileConfig, ExecutionConfig
 from cosmos.profiles import AthenaAccessKeyProfileMapping
 import subprocess
@@ -45,6 +44,16 @@ def download_and_upload_parquet():
     """
     # Load configuration
     config = load_config()
+    
+    # Resolve the AWS region from the worker session at runtime (no hardcoded fallback)
+    import boto3
+    aws_region = boto3.session.Session().region_name
+    if not aws_region:
+        raise ValueError(
+            "aws_region resolved to None/empty from boto3.session.Session().region_name; "
+            "ensure AWS_DEFAULT_REGION/AWS_REGION is set in the worker environment"
+        )
+    print(f"Resolved boto3 session region: {aws_region}")
     
     # Get values from config
     url = config['dataset']['url']
@@ -96,7 +105,7 @@ def download_and_upload_parquet():
             'aws': {
                 'secretAccessKey': '',  # Will rely on environment/IAM role
                 'keyId': '',  # Will rely on environment/IAM role
-                'region': config['athena']['region']  # Use from athena config
+                'region': aws_region  # Resolved at runtime via boto3.session.Session().region_name
             },
             's3': {
                 'bucket': s3_bucket,
@@ -185,12 +194,11 @@ with DAG(
     # Task for dropping table - using AthenaOperator following the pattern from wellrithms.py
     drop_table_task = AthenaOperator(
         task_id='drop_openfoodfacts_table',
-        query=f"""DROP TABLE IF EXISTS {database}.{schema}.{table_name}""",
-        database=database,
+        query=f"""DROP TABLE IF EXISTS {schema}.{table_name}""",
+        database=schema,
         output_location=config['athena']['s3_staging_dir'],
         sleep_time=30,
         aws_conn_id=None,
-        region_name=config['athena']['region'],
         dag=dag,
     )
 
@@ -205,11 +213,10 @@ with DAG(
     create_table_task = AthenaOperator(
         task_id='create_openfoodfacts_table_final',
         query="{{ task_instance.xcom_pull(task_ids='generate_table_sql') }}",
-        database=database,
+        database=schema,
         output_location=config['athena']['s3_staging_dir'],
         sleep_time=30,
         aws_conn_id=None,
-        region_name=config['athena']['region'],
         dag=dag,
     )
 
