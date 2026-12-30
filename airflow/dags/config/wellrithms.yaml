@@ -1,5 +1,5 @@
 s3:
-    bucket: "447871798548-datalake-dev"
+    bucket: "${AWS_ACCOUNT_ID}-datalake-${ENV}"
     prefix: "athena"
     source_prefix: "sources"
     
@@ -7,9 +7,9 @@ aws:
     region: "us-west-2"
 
 athena:
-    s3_staging_dir: "s3://447871798548-datalake-dev-spill/athena/results/"
+    s3_staging_dir: "s3://${AWS_ACCOUNT_ID}-datalake-${ENV}-spill/athena/results/"
     database: "AwsDataCatalog"
-    schema: "wellrithms_dev_sources"
+    schema: "wellrithms_${ENV}_sources"
     region: "us-west-2"
 
 alerting:

@@ -54,7 +54,10 @@ x-airflow-common:
     context: ./airflow         # Points to your ./airflow directory
     dockerfile: Dockerfile
   env_file:
-    - ${ENV_FILE_PATH:-.env}
+    - path: ${ENV_FILE_PATH:-.env}
+      required: true
+    - path: .env.local
+      required: false
   environment:
     &airflow-common-env
     AIRFLOW_WWW_USER_USERNAME: airflow
@@ -87,7 +90,7 @@ x-airflow-common:
     AIRFLOW_PROJ_DIR: './airflow'
 
   volumes:
-    - ~/.dbt:/opt/airflow/.dbt:ro
+    - ${AIRFLOW_PROJ_DIR:-.}/.dbt:/opt/airflow/.dbt:ro
     - ~/.aws:/opt/airflow/.aws:ro
     - ./data:/opt/airflow/data/duckdb
     - ${AIRFLOW_PROJ_DIR:-.}/dags:/opt/airflow/dags
