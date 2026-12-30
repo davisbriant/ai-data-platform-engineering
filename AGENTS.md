@@ -32,6 +32,16 @@
 - Never mark a task complete until the verification script / Airflow task test exits with status `0` and you have inspected the generated SQL output.
 
 
+## OpenCode Config Guardrails (`opencode.json`) (Do Not Delete)
+- **MCP server blocks are load-bearing — never drop keys from them.** The `mcp` server entries in `opencode.json` (project `opencode.json` AND global `~/.config/opencode/opencode.json`) must always retain their complete key set. The `aws-mcp` entry is REQUIRED to contain:
+  - `"type": "local"`
+  - `"protocol": "2026-07-28"`
+  - `"command": ["uvx", "mcp-proxy-for-aws@latest", "https://aws-mcp.us-east-1.api.aws/mcp", "--metadata", "INSTALL_SOURCE=aws-cli"]`
+  - `"environment": { "AWS_REGION": "us-east-1" }` — **THIS BLOCK WAS DROPPED ONCE AND BROKE THE CONNECTION.** `mcp-proxy-for-aws` needs `AWS_REGION` to pin the regional endpoint; without it the server's `initialize` handshake fails and OpenCode reports a misleading `connection is serving the ... protocol` error.
+  - Likewise, `aws-dataprocessing` MUST retain `"environment": { "AWS_REGION": "us-west-2", "FASTMCP_LOG_LEVEL": "ERROR" }`.
+- **Verify after ANY edit to `opencode.json`:** run `opencode mcp list` and confirm BOTH `aws-dataprocessing` and `aws-mcp` show `✓ connected` before finishing. A "protocol mismatch" or handshake error on `aws-mcp` is almost always a missing/changed `environment` or `protocol` key, NOT an actual protocol version problem — diff against the required key set above first.
+- **How to edit:** use precise targeted `edit` operations on the `mcp` block and re-read the block afterward (or `git diff opencode.json`) to confirm no sibling key was removed. Never rewrite/serialize the whole config from partial memory.
+
 ## Subagent Delegation (`data-platform`)
 - You (`build`) do NOT have direct `aws-dataprocessing` or `aws-mcp` tools enabled; you MUST delegate all live AWS Glue, S3, and Amazon Athena queries or DDL validation (`EXPLAIN`, `CREATE EXTERNAL TABLE`, `get-table`) to the `data-platform` subagent.
 - NEVER shell out to `aws` CLI commands or create local `boto3` helper scripts to query or mutate AWS resources.
