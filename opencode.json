@@ -33,8 +33,8 @@
           "tools": true,
           "limit": {
             "context": 65536,
-            "output": 8192
-          },
+            "output": 16384
+          }
         },
         "qwen-agent:14b": {
           "name": "Qwen 2.5 Coder 14B (Fast 48K)",
@@ -72,6 +72,9 @@
         "aws-dataprocessing_*": false,
         "aws-mcp_*": false
       }
+    },
+    "compaction": {
+      "model": "ollama/qwen3-coder-agent:30b-128k"
     },
     "data-platform": {
       "description": "Queries AWS Glue Data Catalog schemas and runs Amazon Athena SQL queries via MCP. Invoke this subagent whenever you need live Glue table metadata, column types, or Athena EXPLAIN query validation.",
