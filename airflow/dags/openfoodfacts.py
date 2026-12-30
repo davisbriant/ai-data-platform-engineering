@@ -17,6 +17,7 @@ import yaml
 import sys
 sys.path.append('/opt/airflow/dags/includes/utils')
 from athena_utils import convert_duckdb_fields_schema_to_athena_fields_schema
+from aws_identity import ensure_aws_account_id_env
 
 # Default arguments for the DAG
 default_args = {
@@ -29,14 +30,43 @@ default_args = {
     'retry_delay': timedelta(minutes=5),
 }
 
+def _interpolate_env_tokens(value):
+    """Recursively substitute ``${ENV}`` and ``${AWS_ACCOUNT_ID}`` tokens.
+
+    - ``${ENV}`` resolves from the ``ENV`` environment variable.
+    - ``${AWS_ACCOUNT_ID}`` resolves from ``AWS_ACCOUNT_ID`` when it is
+      already a valid 12-digit value, otherwise from STS
+      ``get_caller_identity`` via the worker's boto3 credential chain
+      (``includes/utils/aws_identity.py``).
+
+    Raises ``ValueError`` when a token cannot be resolved - no silent default.
+    """
+    if isinstance(value, dict):
+        return {k: _interpolate_env_tokens(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_interpolate_env_tokens(v) for v in value]
+    if isinstance(value, str):
+        if "${ENV}" in value:
+            env = os.environ.get("ENV")
+            if not env or not env.strip():
+                raise ValueError(
+                    "ENV environment variable is not set or empty; "
+                    "cannot resolve ${ENV} in DAG configuration"
+                )
+            value = value.replace("${ENV}", env)
+        if "${AWS_ACCOUNT_ID}" in value:
+            value = value.replace("${AWS_ACCOUNT_ID}", ensure_aws_account_id_env())
+    return value
+
+
 def load_config():
     """
-    Load configuration from YAML file
+    Load configuration from YAML file, resolving ${ENV} from the environment
     """
     config_path = '/opt/airflow/dags/config/openfoodfacts.yaml'
     with open(config_path, 'r') as file:
         config = yaml.safe_load(file)
-    return config
+    return _interpolate_env_tokens(config)
 
 def download_and_upload_parquet():
     """
@@ -223,7 +253,7 @@ with DAG(
     # Create DbtTaskGroup inside DAG context  
     profile_config = ProfileConfig(
         profile_name="openfoodfacts",
-        target_name="dev",
+        target_name=os.environ.get("ENV"),
         profiles_yml_filepath="/opt/airflow/.dbt/profiles.yml"
     )
 

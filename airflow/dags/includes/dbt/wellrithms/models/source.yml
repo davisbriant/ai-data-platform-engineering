@@ -1,6 +1,6 @@
 sources:
   - name: wellrithms_testdata_json
     database: awsdatacatalog
-    schema: wellrithms_dev_sources
+    schema: "wellrithms_{{ env_var('ENV') }}_sources"
     tables:
       - name: sources-test_datajson

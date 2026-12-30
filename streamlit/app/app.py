@@ -48,8 +48,6 @@ authenticator.logout('Logout', 'sidebar')
 st.title("🤖 Iceberg Data Lakehouse Chatbot")
 
 # Route pointers to internal container mounts and external host dependencies
-AWS_ACCOUNT_ID = os.environ.get("AWS_ACCOUNT_ID", "447871798548")
-AWS_REGION = os.environ.get("AWS_REGION", "us-west-2")
 OLLAMA_HOST = f'{os.environ.get("OLLAMA_HOST", "http://docker.internal")}:{os.environ.get("OLLAMA_HOST_PORT", "80")}'
 
 # Automatically append the generation API path cleanly

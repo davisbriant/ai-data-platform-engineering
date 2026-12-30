@@ -57,12 +57,15 @@ def seed_iceberg_tables():
     print(f"Resolved AWS account ID via STS: {aws_account_id}")
     print(f"Resolved Glue region from session: {glue_region}")
 
-    # Dynamically resolved from the live Glue Data Catalog: dev gold databases
-    # (env defaults to "dev"; pass it explicitly for other environments, e.g.
-    # get_gold_schemas(env="prod"))
+    # Dynamically resolved from the live Glue Data Catalog: gold databases for
+    # the current environment (env resolves from the ENV variable; pass it
+    # explicitly for other environments, e.g. get_gold_schemas(env="prod"))
+    gold_env = os.environ.get("ENV") or "unknown"
     allowed_schemas = get_gold_schemas()
     if not allowed_schemas:
-        raise RuntimeError("No *_dev_gold schemas found in the Glue Data Catalog; refusing to run an empty sync.")
+        raise RuntimeError(
+            f"No *_{gold_env}_gold schemas found in the Glue Data Catalog; refusing to run an empty sync."
+        )
 
     print(f"Attaching Glue Iceberg catalog for Account: {aws_account_id}...")
 

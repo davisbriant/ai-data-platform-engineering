@@ -40,7 +40,7 @@
   - `description`: Short 3–5 word summary (e.g., `"Validate Athena DDL with EXPLAIN"`)
   - `prompt`: Complete instructions including the exact SQL/DDL string, target database, and `work_group: "mcp-queries"`.
 - Wait for the `data-platform` subagent's response and report its verified result—do not attempt to run `tools["aws-dataprocessing"]` yourself.
-- Never create new S3 buckets, Athena workgroups, IAM roles, or Glue databases—always instruct `data-platform` to reuse existing resources (workgroup `mcp-queries`, staging bucket `s3://447871798548-us-west-2-athena-results-bucket-q7gg0odmqk/`).
+- Never create new S3 buckets, Athena workgroups, IAM roles, or Glue databases—always instruct `data-platform` to reuse existing resources (workgroup `mcp-queries`, staging bucket `s3://{accountIdDerivedFromCredentials}-us-west-2-athena-results/`).
 - Never claim an AWS Glue, Athena, or S3 resource was created or updated until `data-platform` has executed it and verified the live state via `get-table` or Athena query results.
 
 ## Mandatory Code, Airflow & SQL Verification

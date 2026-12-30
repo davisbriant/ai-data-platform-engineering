@@ -358,7 +358,7 @@ def sanitize_table_name(table_reference):
     raise ValueError(f"Invalid table reference format: {table_reference}")
 
 
-def get_gold_schemas(region=None, env="dev"):
+def get_gold_schemas(region=None, env=None):
     """
     Dynamically list all Glue Data Catalog databases whose name matches the
     ``_`` + ``env`` + ``_gold`` pattern (e.g. ``env="dev"`` matches
@@ -378,8 +378,8 @@ def get_gold_schemas(region=None, env="dev"):
             ``AWS_REGION`` environment variable, then ``us-west-2``.
         env (str, optional): Environment segment of the database name, used
             to filter ``*_{env}_gold`` databases (e.g. ``"dev"`` or
-            ``"prod"``). Hard-coded default of ``"dev"`` for now; plumb an
-            external config value here when it needs to become dynamic.
+            ``"prod"``). Defaults to the ``ENV`` environment variable when
+            not provided.
 
     Returns:
         list: Sorted list of database names ending in ``_{env}_gold``. An
@@ -393,8 +393,12 @@ def get_gold_schemas(region=None, env="dev"):
     """
     import botocore.exceptions
 
+    env = env or os.environ.get("ENV")
     if not env or not str(env).strip():
-        raise ValueError("env must be a non-empty environment name (e.g. 'dev' or 'prod')")
+        raise ValueError(
+            "env must be a non-empty environment name (e.g. 'dev' or 'prod'); "
+            "or set the ENV environment variable"
+        )
 
     region = region or os.environ.get("AWS_REGION", "us-west-2")
     suffix = f"_{env}_gold"

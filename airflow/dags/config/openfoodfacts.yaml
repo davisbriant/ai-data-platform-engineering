@@ -6,15 +6,15 @@ dataset:
   schema_csv_path: "/opt/airflow/dags/includes/schemas/food_schema.csv"
 
 s3_target:
-  bucket: "447871798548-datalake-dev"
+  bucket: "${AWS_ACCOUNT_ID}-datalake-${ENV}"
   prefix: "sources/openfoodfacts/fulldb/"
   key: "original.parquet"
   
 # Athena configuration
 athena:
-  s3_staging_dir: "s3://447871798548-datalake-dev-spill/athena/results/"
+  s3_staging_dir: "s3://${AWS_ACCOUNT_ID}-datalake-${ENV}-spill/athena/results/"
   database: "AwsDataCatalog"
-  schema: "openfoodfacts_dev_sources"
+  schema: "openfoodfacts_${ENV}_sources"
   region: "us-west-2"
 
 # Full S3 path where the file will be stored
